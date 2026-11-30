@@ -29,6 +29,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import PeopleAltOutlined from '@mui/icons-material/PeopleAltOutlined';
 import PersonOutlined from '@mui/icons-material/PersonOutlined';
 import QrCodeScannerOutlined from '@mui/icons-material/QrCodeScannerOutlined';
+import QuizOutlined from '@mui/icons-material/QuizOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import SchoolOutlined from '@mui/icons-material/SchoolOutlined';
 import TimelapseOutlined from '@mui/icons-material/TimelapseOutlined';
@@ -139,6 +140,7 @@ const NAV_GROUPS: NavGroup[] = [
           'event.view',
         ],
       },
+      { href: '/exams', label: 'Online exams', icon: QuizOutlined, requiredPermission: 'exam.view' },
       { href: '/approvals', label: 'Approvals', icon: ApprovalOutlined, requiredPermission: 'approval.view' },
       {
         href: '/approvals/requests',
@@ -283,6 +285,12 @@ const STUDENT_SELF_NAV_GROUP: NavGroup = {
       label: 'My Fees',
       icon: ReceiptLongOutlined,
       requiredPermission: 'student.self.fee.view',
+    },
+    {
+      href: '/student/exams',
+      label: 'My Exams',
+      icon: QuizOutlined,
+      requiredPermission: 'student.self.exam.take',
     },
     {
       href: '/notices',

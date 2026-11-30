@@ -111,6 +111,19 @@ describe('AppShell', () => {
     expect(screen.getAllByText('More').length).toBeGreaterThan(0);
   });
 
+  it('shows My Exams to students who can take exams and Online exams to staff who can view them', () => {
+    renderShell([...defaultStudentPermissions, 'student.self.exam.take']);
+    expect(navLinks('My Exams')[0]).toHaveAttribute('href', '/student/exams');
+    cleanup();
+
+    renderShell(defaultStudentPermissions);
+    expect(navLinks('My Exams')).toHaveLength(0);
+    cleanup();
+
+    renderShell(['dashboard.view', 'exam.view']);
+    expect(navLinks('Online exams')[0]).toHaveAttribute('href', '/exams');
+  });
+
   it('keeps the default student menu unchanged', () => {
     renderShell(defaultStudentPermissions);
 

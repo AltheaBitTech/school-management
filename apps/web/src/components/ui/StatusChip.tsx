@@ -44,6 +44,15 @@ const STATUS_TONES: Record<string, StatusTone> = {
   LOW: 'default',
   GENERATED: 'success',
   FAILED: 'error',
+  UPCOMING: 'info',
+  LIVE: 'success',
+  ENDED: 'default',
+  NOT_STARTED: 'default',
+  SUBMITTED: 'success',
+  AUTO_SUBMITTED: 'info',
+  TERMINATED: 'error',
+  CLEARED: 'success',
+  MISCONDUCT: 'error',
 };
 
 const STATUS_ICONS: Record<string, React.ElementType> = {
@@ -79,6 +88,15 @@ const STATUS_ICONS: Record<string, React.ElementType> = {
   LOW: InfoOutlined,
   GENERATED: CheckCircleOutline,
   FAILED: ErrorOutline,
+  UPCOMING: HourglassEmptyOutlined,
+  LIVE: InfoOutlined,
+  ENDED: CancelOutlined,
+  NOT_STARTED: HourglassEmptyOutlined,
+  SUBMITTED: CheckCircleOutline,
+  AUTO_SUBMITTED: CheckCircleOutline,
+  TERMINATED: ErrorOutline,
+  CLEARED: CheckCircleOutline,
+  MISCONDUCT: ErrorOutline,
 };
 
 interface StatusChipProps {

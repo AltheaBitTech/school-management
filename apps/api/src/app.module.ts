@@ -23,6 +23,7 @@ import { StudentsModule } from './students/students.module';
 import { DocumentsModule } from './documents/documents.module';
 import { ApprovalsModule } from './approvals/approvals.module';
 import { EventsModule } from './events/events.module';
+import { ExamsModule } from './exams/exams.module';
 import { AttendanceReportsModule } from './reports/attendance/attendance-reports.module';
 import { LeaveReportsModule } from './reports/leave/leave-reports.module';
 import { FeesReportsModule } from './reports/fees/fees-reports.module';
@@ -83,6 +84,7 @@ import { PlatformModule } from './platform/platform.module';
     DocumentsModule,
     ApprovalsModule,
     EventsModule,
+    ExamsModule,
     EventReportsModule,
     AttendanceReportsModule,
     LeaveReportsModule,

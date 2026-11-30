@@ -904,3 +904,7 @@ End-to-end tests should verify representative complete workflows.
 The API should be predictable enough that frontend development feels boring—in a good way.
 
 Business complexity belongs in well-defined backend modules, while the public API exposes clear resources and explicit actions.
+
+## Online exams
+
+See [18-EXAMS.md](18-EXAMS.md) for the `/exams` and `/student-self/exams` endpoints.

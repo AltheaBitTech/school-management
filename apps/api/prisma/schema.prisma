@@ -305,6 +305,13 @@ model Organization {
   transportStops TransportStop[]
   transportVehicles TransportVehicle[]
   transportAssignments StudentTransportAssignment[]
+  exams              Exam[]
+  examQuestions      ExamQuestion[]
+  examQuestionOptions ExamQuestionOption[]
+  examTargets        ExamTarget[]
+  examAttempts       ExamAttempt[]
+  examAnswers        ExamAnswer[]
+  examProctorEvents  ExamProctorEvent[]
 
   @@index([status])
 }
@@ -464,6 +471,9 @@ model User {
   parentStudentLinks ParentStudentLink[] @relation("ParentStudentLinkParent")
   markedStudentAttendance StudentAttendance[] @relation("StudentAttendanceMarkedBy")
   createdSectionSubstitutes SectionAttendanceSubstitute[] @relation("SectionSubstituteCreatedBy")
+  createdExams Exam[] @relation("ExamCreatedBy")
+  terminatedExamAttempts ExamAttempt[] @relation("ExamAttemptTerminatedBy")
+  reviewedExamAttempts ExamAttempt[] @relation("ExamAttemptReviewedBy")
 
   @@unique([organizationId, email])
   @@unique([email])
@@ -797,6 +807,8 @@ model Student {
   parentLinks      ParentStudentLink[]
   transportAssignments StudentTransportAssignment[]
   attendance       StudentAttendance[]
+  examTargets      ExamTarget[]
+  examAttempts     ExamAttempt[]
 
   @@unique([organizationId, studentCode])
   @@index([organizationId, status])
@@ -819,6 +831,7 @@ model AcademicUnit {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   sections     Section[]
+  examTargets  ExamTarget[]
 
   @@unique([organizationId, name])
   @@index([organizationId, status])
@@ -842,6 +855,7 @@ model Section {
   students     Student[]
   studentAttendance     StudentAttendance[]
   attendanceSubstitutes SectionAttendanceSubstitute[]
+  examTargets           ExamTarget[]
 
   @@unique([classId, name])
   @@index([organizationId, status])
@@ -1569,4 +1583,231 @@ model StudentTransportAssignment {
   @@index([organizationId, studentId])
   @@index([organizationId, routeId])
   @@index([organizationId, vehicleId])
+}
+
+// ---------------------------------------------------------------------------
+// Online objective exams with browser proctoring (docs/18-EXAMS.md)
+// ---------------------------------------------------------------------------
+
+enum ExamStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  ARCHIVED
+}
+
+enum ExamQuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+}
+
+enum ExamTargetType {
+  CLASS
+  SECTION
+  STUDENT
+}
+
+enum ExamAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+  TERMINATED
+}
+
+enum ExamReviewOutcome {
+  CLEARED
+  MISCONDUCT
+}
+
+enum ExamProctorEventType {
+  TAB_HIDDEN
+  WINDOW_BLUR
+  FULLSCREEN_EXIT
+  COPY_ATTEMPT
+  PASTE_ATTEMPT
+  CONTEXT_MENU
+  KEYBOARD_SHORTCUT
+  NO_FACE
+  MULTIPLE_FACES
+  CAMERA_UNAVAILABLE
+  SESSION_REPLACED
+}
+
+model Exam {
+  id                 String     @id @default(uuid()) @db.Uuid
+  organizationId     String     @db.Uuid
+  title              String
+  subject            String?
+  instructions       String?
+  status             ExamStatus @default(DRAFT)
+  /// Window in which a student may start. Each attempt ends at min(start + duration, endAt).
+  startAt            DateTime
+  endAt              DateTime
+  durationMinutes    Int
+  /// Sum of question marks, maintained whenever questions change.
+  totalMarks         Decimal    @default(0) @db.Decimal(8, 2)
+  passMarks          Decimal?   @db.Decimal(8, 2)
+  shuffleQuestions   Boolean    @default(true)
+  shuffleOptions     Boolean    @default(true)
+  requireFullscreen  Boolean    @default(true)
+  requireWebcam      Boolean    @default(false)
+  /// The attempt is ended automatically once this many violations are recorded. Null = never.
+  violationLimit     Int?
+  createdByUserId    String     @db.Uuid
+  publishedAt        DateTime?
+  resultsPublishedAt DateTime?
+  cancelledAt        DateTime?
+  archivedAt         DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  organization  Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy     User               @relation("ExamCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  questions     ExamQuestion[]
+  targets       ExamTarget[]
+  attempts      ExamAttempt[]
+  proctorEvents ExamProctorEvent[]
+
+  @@index([organizationId, status, startAt])
+}
+
+model ExamQuestion {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @db.Uuid
+  examId         String           @db.Uuid
+  position       Int
+  type           ExamQuestionType
+  text           String
+  marks          Decimal          @db.Decimal(6, 2)
+  negativeMarks  Decimal          @default(0) @db.Decimal(6, 2)
+  explanation    String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  exam         Exam                 @relation(fields: [examId], references: [id], onDelete: Cascade)
+  options      ExamQuestionOption[]
+  answers      ExamAnswer[]
+
+  @@index([organizationId, examId, position])
+}
+
+model ExamQuestionOption {
+  id             String  @id @default(uuid()) @db.Uuid
+  organizationId String  @db.Uuid
+  questionId     String  @db.Uuid
+  position       Int
+  text           String
+  isCorrect      Boolean @default(false)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  question     ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, position])
+}
+
+/// Who may sit an exam: a whole class, a section/batch, or an individual student.
+model ExamTarget {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @db.Uuid
+  examId         String         @db.Uuid
+  targetType     ExamTargetType
+  classId        String?        @db.Uuid
+  sectionId      String?        @db.Uuid
+  studentId      String?        @db.Uuid
+  createdAt      DateTime       @default(now())
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  exam         Exam          @relation(fields: [examId], references: [id], onDelete: Cascade)
+  academicUnit AcademicUnit? @relation(fields: [classId], references: [id], onDelete: Restrict)
+  section      Section?      @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  student      Student?      @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, examId])
+  @@index([organizationId, classId])
+  @@index([organizationId, sectionId])
+  @@index([organizationId, studentId])
+}
+
+model ExamAttempt {
+  id                 String             @id @default(uuid()) @db.Uuid
+  organizationId     String             @db.Uuid
+  examId             String             @db.Uuid
+  studentId          String             @db.Uuid
+  status             ExamAttemptStatus  @default(IN_PROGRESS)
+  startedAt          DateTime           @default(now())
+  deadlineAt         DateTime
+  submittedAt        DateTime?
+  /// SHA-256 of the token held by the one browser tab allowed to work on this attempt.
+  sessionTokenHash   String
+  questionOrder      String[]           @db.Uuid
+  /// { [questionId]: optionId[] } — option display order for this attempt.
+  optionOrder        Json
+  answeredCount      Int                @default(0)
+  correctCount       Int?
+  score              Decimal?           @db.Decimal(8, 2)
+  violationCount     Int                @default(0)
+  lastHeartbeatAt    DateTime?
+  ipAddress          String?
+  userAgent          String?
+  terminatedReason   String?
+  terminatedByUserId String?            @db.Uuid
+  reviewOutcome      ExamReviewOutcome?
+  reviewNote         String?
+  reviewedByUserId   String?            @db.Uuid
+  reviewedAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  organization  Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  exam          Exam               @relation(fields: [examId], references: [id], onDelete: Restrict)
+  student       Student            @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  terminatedBy  User?              @relation("ExamAttemptTerminatedBy", fields: [terminatedByUserId], references: [id], onDelete: Restrict)
+  reviewedBy    User?              @relation("ExamAttemptReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: Restrict)
+  answers       ExamAnswer[]
+  proctorEvents ExamProctorEvent[]
+
+  @@unique([examId, studentId])
+  @@index([organizationId, examId, status])
+  @@index([organizationId, studentId])
+}
+
+model ExamAnswer {
+  id                String   @id @default(uuid()) @db.Uuid
+  organizationId    String   @db.Uuid
+  attemptId         String   @db.Uuid
+  questionId        String   @db.Uuid
+  selectedOptionIds String[] @db.Uuid
+  isCorrect         Boolean?
+  marksAwarded      Decimal? @db.Decimal(6, 2)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  attempt      ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  question     ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+  @@index([organizationId, questionId])
+}
+
+model ExamProctorEvent {
+  id             String               @id @default(uuid()) @db.Uuid
+  organizationId String               @db.Uuid
+  examId         String               @db.Uuid
+  attemptId      String               @db.Uuid
+  type           ExamProctorEventType
+  /// Client-reported time, clamped to [attempt start, server receive time].
+  occurredAt     DateTime
+  receivedAt     DateTime             @default(now())
+  isViolation    Boolean
+  details        Json?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  exam         Exam         @relation(fields: [examId], references: [id], onDelete: Restrict)
+  attempt      ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, attemptId, occurredAt])
+  @@index([organizationId, examId, type])
 }

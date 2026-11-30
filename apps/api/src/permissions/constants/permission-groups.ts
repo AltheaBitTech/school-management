@@ -43,6 +43,7 @@ const PERMISSION_GROUP_DEFINITIONS: PermissionGroupDefinition[] = [
   { key: 'visitors', label: 'Visitors', matches: startsWithAny('visitor.') },
   { key: 'notices', label: 'Notices', matches: startsWithAny('notice.') },
   { key: 'events', label: 'Events & activities', matches: startsWithAny('event.') },
+  { key: 'exams', label: 'Online exams', matches: startsWithAny('exam.') },
   { key: 'assets', label: 'Assets', matches: startsWithAny('asset.') },
   { key: 'transport', label: 'Transport', matches: startsWithAny('transport.') },
   { key: 'fees', label: 'Fees', matches: startsWithAny('fee.') },
