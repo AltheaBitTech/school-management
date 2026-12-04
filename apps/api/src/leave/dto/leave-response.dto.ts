@@ -50,8 +50,17 @@ export class LeaveBalanceDto {
   @ApiProperty()
   staffId!: string;
 
+  @ApiPropertyOptional()
+  staffName?: string;
+
+  @ApiPropertyOptional()
+  employeeCode?: string;
+
   @ApiProperty()
   leaveTypeId!: string;
+
+  @ApiPropertyOptional()
+  leaveTypeName?: string;
 
   @ApiProperty()
   periodStart!: string;
@@ -184,6 +193,19 @@ export class PaginatedLeaveTypesResponseDto {
 export class LeaveBalanceResponseDto {
   @ApiProperty({ type: LeaveBalanceDto })
   data!: LeaveBalanceDto;
+}
+
+export class BulkCreateLeaveBalancesResultDto {
+  @ApiProperty()
+  created!: number;
+
+  @ApiProperty({ description: 'Staff that already had a balance for this leave type and period' })
+  skipped!: number;
+}
+
+export class BulkCreateLeaveBalancesResponseDto {
+  @ApiProperty({ type: BulkCreateLeaveBalancesResultDto })
+  data!: BulkCreateLeaveBalancesResultDto;
 }
 
 export class PaginatedLeaveBalancesResponseDto {

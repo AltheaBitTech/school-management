@@ -13,7 +13,12 @@ import { useAppSnackbar } from '@/components/providers/AppSnackbarProvider';
 import { FormPageFooter, FormSection } from '@/components/ui/FormSection';
 import { FormPageShell } from '@/components/ui/FormPageShell';
 import { ApiError } from '@/lib/api/client';
-import { createLeaveRequest, listLeaveTypes, type LeaveType } from '@/lib/leave/leave-client';
+import {
+  createLeaveRequest,
+  describeLeaveBalanceError,
+  listLeaveTypes,
+  type LeaveType,
+} from '@/lib/leave/leave-client';
 import { listStaff, type StaffMember } from '@/lib/staff/staff-client';
 
 export default function NewLeaveRequestPage() {
@@ -82,7 +87,7 @@ export default function NewLeaveRequestPage() {
       if (error instanceof ApiError && error.statusCode === 403) {
         setIsForbidden(true);
       } else {
-        setErrorMessage(error instanceof Error ? error.message : 'Failed to submit leave request');
+        setErrorMessage(describeLeaveBalanceError(error, 'admin', 'Failed to submit leave request'));
       }
     }
   }

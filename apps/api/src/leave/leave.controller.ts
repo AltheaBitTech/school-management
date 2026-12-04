@@ -20,9 +20,14 @@ import { getRequestId } from '../common/middleware/correlation-id.middleware';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { PermissionsService } from '../permissions/permissions.service';
 import { CreateLeaveRequestDto, ListLeaveRequestsQueryDto } from './dto/leave-request.dto';
-import { CreateLeaveBalanceDto, ListLeaveBalancesQueryDto } from './dto/leave-balance.dto';
+import {
+  BulkCreateLeaveBalancesDto,
+  CreateLeaveBalanceDto,
+  ListLeaveBalancesQueryDto,
+} from './dto/leave-balance.dto';
 import { CreateLeaveTypeDto, UpdateLeaveTypeDto } from './dto/leave-type.dto';
 import {
+  BulkCreateLeaveBalancesResponseDto,
   LeaveBalanceResponseDto,
   LeaveRequestResponseDto,
   LeaveTypeResponseDto,
@@ -110,6 +115,17 @@ export class LeaveBalancesController {
   async create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateLeaveBalanceDto) {
     const balance = await this.leaveBalancesService.create(user.organizationId, dto);
     return { data: this.leaveBalancesService.toDto(balance) };
+  }
+
+  @Post('bulk')
+  @RequirePermissions('leave.manage_balances')
+  @ApiOperation({ summary: 'Allocate the same leave balance to many staff members' })
+  @ApiOkResponse({ type: BulkCreateLeaveBalancesResponseDto })
+  async bulkCreate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: BulkCreateLeaveBalancesDto,
+  ) {
+    return { data: await this.leaveBalancesService.bulkCreate(user.organizationId, dto) };
   }
 }
 

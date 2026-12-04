@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { LeaveRequestStatus, PrismaClient } from '@prisma/client';
+import { EmploymentStatus, LeaveRequestStatus, PrismaClient } from '@prisma/client';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { PermissionsService } from '../permissions/permissions.service';
 import { SYSTEM_PERMISSIONS } from '../permissions/constants/system-permissions';
@@ -29,6 +29,7 @@ import {
   ORGANIZATION_ROLE_DEFINITIONS,
 } from '../permissions/constants/system-roles';
 import { ensureOrganizationRole } from '../roles/organization-role-seed.util';
+import { LEAVE_ERROR_CODES } from './constants/leave.constants';
 import { LeaveApprovalIntegrationService } from './leave-approval-integration.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EmailProvider } from '../notifications/providers/email-provider.interface';
@@ -429,12 +430,12 @@ describeIfDatabase('Leave integration', () => {
       requiresReason: true,
     });
 
-    await leaveBalancesService.create(orgAId, {
+    const limitedBalance = await leaveBalancesService.create(orgAId, {
       staffId: staffAId,
       leaveTypeId: balanceLimitedType.id,
       periodStart: '2026-01-01',
       periodEnd: '2026-12-31',
-      allocatedAmount: 1,
+      allocatedAmount: 3,
     });
 
     const request = await leaveRequestsService.create(
@@ -464,6 +465,12 @@ describeIfDatabase('Leave integration', () => {
       }),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
+    // Balance consumed elsewhere after submission: approval must re-check under lock.
+    await prisma.leaveBalance.update({
+      where: { id: limitedBalance.id },
+      data: { usedAmount: 2 },
+    });
+
     await expect(
       leaveRequestsService.approve(orgAId, request.id, {
         userId: approverUserId,
@@ -472,7 +479,207 @@ describeIfDatabase('Leave integration', () => {
         email: 'approver@example.com',
         activeRoleId: principalRoleId,
       }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: LEAVE_ERROR_CODES.INSUFFICIENT_LEAVE_BALANCE }),
+    });
+  });
+
+  it('rejects submission when no balance is allocated for the leave period', async () => {
+    const unallocatedType = await leaveTypesService.create(orgAId, {
+      name: 'Unallocated Leave',
+      code: `unallocated-${Date.now()}`,
+      tracksBalance: true,
+    });
+
+    await expect(
+      leaveRequestsService.create(
+        orgAId,
+        { userId: userAId, organizationId: orgAId, sessionId: 's', email: 'staff@example.com' },
+        {
+          staffId: staffAId,
+          leaveTypeId: unallocatedType.id,
+          startDate: '2026-11-02',
+          endDate: '2026-11-02',
+        },
+        true,
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: LEAVE_ERROR_CODES.LEAVE_BALANCE_NOT_CONFIGURED }),
+    });
+
+    // A balance for a different period does not cover the request.
+    await leaveBalancesService.create(orgAId, {
+      staffId: staffAId,
+      leaveTypeId: unallocatedType.id,
+      periodStart: '2025-01-01',
+      periodEnd: '2025-12-31',
+      allocatedAmount: 10,
+    });
+
+    await expect(
+      leaveRequestsService.create(
+        orgAId,
+        { userId: userAId, organizationId: orgAId, sessionId: 's', email: 'staff@example.com' },
+        {
+          staffId: staffAId,
+          leaveTypeId: unallocatedType.id,
+          startDate: '2026-11-02',
+          endDate: '2026-11-02',
+        },
+        true,
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: LEAVE_ERROR_CODES.LEAVE_BALANCE_NOT_CONFIGURED }),
+    });
+  });
+
+  it('rejects submission that exceeds the available balance', async () => {
+    const smallType = await leaveTypesService.create(orgAId, {
+      name: 'Small Leave',
+      code: `small-${Date.now()}`,
+      tracksBalance: true,
+    });
+    await leaveBalancesService.create(orgAId, {
+      staffId: staffAId,
+      leaveTypeId: smallType.id,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-12-31',
+      allocatedAmount: 1,
+    });
+
+    await expect(
+      leaveRequestsService.create(
+        orgAId,
+        { userId: userAId, organizationId: orgAId, sessionId: 's', email: 'staff@example.com' },
+        {
+          staffId: staffAId,
+          leaveTypeId: smallType.id,
+          startDate: '2026-11-09',
+          endDate: '2026-11-11',
+        },
+        true,
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: LEAVE_ERROR_CODES.INSUFFICIENT_LEAVE_BALANCE }),
+    });
+  });
+
+  it('submits and approves leave types that do not track balance without any allocation', async () => {
+    const untrackedType = await leaveTypesService.create(orgAId, {
+      name: 'On Duty',
+      code: `on-duty-${Date.now()}`,
+      tracksBalance: false,
+    });
+
+    const request = await leaveRequestsService.create(
+      orgAId,
+      { userId: userAId, organizationId: orgAId, sessionId: 's', email: 'staff@example.com' },
+      {
+        staffId: staffAId,
+        leaveTypeId: untrackedType.id,
+        startDate: '2026-11-16',
+        endDate: '2026-11-16',
+      },
+      true,
+    );
+
+    const approved = await leaveRequestsService.approve(orgAId, request.id, {
+      userId: approverUserId,
+      organizationId: orgAId,
+      sessionId: 'session-2',
+      email: 'approver@example.com',
+      activeRoleId: principalRoleId,
+    });
+    expect(approved.status).toBe(LeaveRequestStatus.APPROVED);
+  });
+
+  it('bulk allocates balances, skips existing ones, and enforces tenant isolation', async () => {
+    const bulkType = await leaveTypesService.create(orgAId, {
+      name: 'Bulk Leave',
+      code: `bulk-${Date.now()}`,
+      tracksBalance: true,
+    });
+    const bulkInput = {
+      leaveTypeId: bulkType.id,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-12-31',
+      allocatedAmount: 8,
+    };
+
+    await expect(
+      leaveBalancesService.bulkCreate(orgAId, { ...bulkInput, staffIds: [staffAId] }),
+    ).resolves.toEqual({ created: 1, skipped: 0 });
+
+    await expect(
+      leaveBalancesService.bulkCreate(orgAId, { ...bulkInput, staffIds: [staffAId, staffCId] }),
+    ).resolves.toEqual({ created: 1, skipped: 1 });
+
+    const listed = await leaveBalancesService.list(orgAId, {
+      page: 1,
+      pageSize: 10,
+      leaveTypeId: bulkType.id,
+    });
+    expect(listed.data).toHaveLength(2);
+    expect(listed.data.map((row) => row.leaveTypeName)).toEqual(['Bulk Leave', 'Bulk Leave']);
+    expect(listed.data.map((row) => row.staffName).sort()).toEqual([
+      'Leave StaffA',
+      'Leave StaffC',
+    ]);
+
+    // Tenant B staff cannot be allocated a Tenant A balance.
+    await expect(
+      leaveBalancesService.bulkCreate(orgAId, { ...bulkInput, staffIds: [staffAId, staffBId] }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: LEAVE_ERROR_CODES.INVALID_STAFF }),
+    });
+
+    // Tenant B cannot use Tenant A's leave type.
+    await expect(
+      leaveBalancesService.bulkCreate(orgBId, { ...bulkInput, staffIds: [staffBId] }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    // Tenant B cannot see Tenant A balances.
+    const tenantBList = await leaveBalancesService.list(orgBId, {
+      page: 1,
+      pageSize: 10,
+      leaveTypeId: bulkType.id,
+    });
+    expect(tenantBList.data).toHaveLength(0);
+
+    await expect(
+      leaveBalancesService.bulkCreate(orgAId, {
+        ...bulkInput,
+        periodStart: '2026-12-31',
+        periodEnd: '2026-01-01',
+        staffIds: [staffAId],
+      }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: LEAVE_ERROR_CODES.INVALID_DATE_RANGE }),
+    });
+  });
+
+  it('rejects bulk allocation for offboarded staff', async () => {
+    const offboarded = await prisma.staff.create({
+      data: {
+        organizationId: orgAId,
+        employeeCode: `leave-offboarded-${Date.now()}`,
+        firstName: 'Gone',
+        lastName: 'Staff',
+        employmentStatus: EmploymentStatus.OFFBOARDED,
+      },
+    });
+
+    await expect(
+      leaveBalancesService.bulkCreate(orgAId, {
+        leaveTypeId: leaveTypeAId,
+        staffIds: [offboarded.id],
+        periodStart: '2026-01-01',
+        periodEnd: '2026-12-31',
+        allocatedAmount: 5,
+      }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: LEAVE_ERROR_CODES.STAFF_NOT_ELIGIBLE }),
+    });
   });
 
   it('migrates legacy School Admin leave approver to Principal without duplicating levels', async () => {
@@ -638,6 +845,14 @@ describeIfDatabase('Leave integration', () => {
   });
 
   it('allows leave submission for another staff with manage_balances permission', async () => {
+    await leaveBalancesService.bulkCreate(orgAId, {
+      leaveTypeId: leaveTypeAId,
+      staffIds: [staffCId],
+      periodStart: '2026-01-01',
+      periodEnd: '2026-12-31',
+      allocatedAmount: 12,
+    });
+
     const request = await leaveRequestsService.create(
       orgAId,
       {
@@ -676,6 +891,32 @@ describeIfDatabase('Leave integration', () => {
 
     jest.spyOn(Reflector.prototype, 'getAllAndOverride').mockReturnValue(['leave.approve']);
 
+    const context = {
+      switchToHttp: () => ({ getRequest: () => request }),
+      getHandler: () => () => undefined,
+      getClass: () => class TestController {},
+    } as unknown as ExecutionContext;
+
+    await expect(permissionsGuard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('denies balance allocation when leave.manage_balances is missing', async () => {
+    jest
+      .spyOn(permissionsService, 'getEffectivePermissions')
+      .mockResolvedValueOnce(['leave.view', 'leave.create']);
+    jest
+      .spyOn(Reflector.prototype, 'getAllAndOverride')
+      .mockReturnValue(['leave.manage_balances']);
+
+    const request = {
+      user: {
+        userId: userAId,
+        organizationId: orgAId,
+        sessionId: 'session-1',
+        email: 'user@example.com',
+        activeRoleId: principalRoleId,
+      },
+    };
     const context = {
       switchToHttp: () => ({ getRequest: () => request }),
       getHandler: () => () => undefined,

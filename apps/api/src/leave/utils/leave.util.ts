@@ -1,5 +1,5 @@
 import { Decimal } from '@prisma/client/runtime/library';
-import { LeaveBalance } from '@prisma/client';
+import { LeaveBalance, Prisma } from '@prisma/client';
 import {
   formatAttendanceDate,
   parseAttendanceDate,
@@ -55,4 +55,23 @@ export function datesOverlap(
   requestedEnd: Date,
 ): boolean {
   return existingStart <= requestedEnd && existingEnd >= requestedStart;
+}
+
+/**
+ * Finds the balance row whose period covers `date` for the given staff + leave type.
+ * Shared by submission (pre-check) and approval (authoritative, locked re-check).
+ */
+export function findCoveringLeaveBalance(
+  client: Pick<Prisma.TransactionClient, 'leaveBalance'>,
+  input: { organizationId: string; staffId: string; leaveTypeId: string; date: Date },
+): Promise<LeaveBalance | null> {
+  return client.leaveBalance.findFirst({
+    where: {
+      organizationId: input.organizationId,
+      staffId: input.staffId,
+      leaveTypeId: input.leaveTypeId,
+      periodStart: { lte: input.date },
+      periodEnd: { gte: input.date },
+    },
+  });
 }

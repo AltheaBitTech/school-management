@@ -12,6 +12,7 @@ import { ForbiddenState } from '@/components/feedback/ForbiddenState';
 import { FormPageFooter, FormSection } from '@/components/ui/FormSection';
 import { FormPageShell } from '@/components/ui/FormPageShell';
 import { ApiError } from '@/lib/api/client';
+import { describeLeaveBalanceError } from '@/lib/leave/leave-client';
 import {
   createStaffSelfLeaveRequest,
   listStaffSelfLeaveTypes,
@@ -76,7 +77,7 @@ export default function StaffNewLeavePage() {
       if (error instanceof ApiError && error.statusCode === 403) {
         setIsForbidden(true);
       } else {
-        setErrorMessage(error instanceof Error ? error.message : 'Failed to submit leave request');
+        setErrorMessage(describeLeaveBalanceError(error, 'self', 'Failed to submit leave request'));
       }
     }
   }

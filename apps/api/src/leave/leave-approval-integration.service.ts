@@ -10,10 +10,14 @@ import {
   Prisma,
 } from '@prisma/client';
 import { AuthenticatedUser } from '../auth/types/authenticated-user.types';
-import { LEAVE_ERROR_CODES } from './constants/leave.constants';
+import {
+  LEAVE_BALANCE_NOT_CONFIGURED_MESSAGE,
+  LEAVE_ERROR_CODES,
+} from './constants/leave.constants';
 import {
   calculateAvailableBalance,
   decimalToNumber,
+  findCoveringLeaveBalance,
 } from './utils/leave.util';
 
 @Injectable()
@@ -67,20 +71,17 @@ export class LeaveApprovalIntegrationService {
     this.assertNotSelfApproval(request.staff.userId, approver.userId);
 
     if (request.leaveType.tracksBalance) {
-      const balance = await tx.leaveBalance.findFirst({
-        where: {
-          organizationId,
-          staffId: request.staffId,
-          leaveTypeId: request.leaveTypeId,
-          periodStart: { lte: request.startDate },
-          periodEnd: { gte: request.startDate },
-        },
+      const balance = await findCoveringLeaveBalance(tx, {
+        organizationId,
+        staffId: request.staffId,
+        leaveTypeId: request.leaveTypeId,
+        date: request.startDate,
       });
 
       if (!balance) {
         throw new BadRequestException({
-          code: LEAVE_ERROR_CODES.INSUFFICIENT_LEAVE_BALANCE,
-          message: 'No leave balance is configured for this request period',
+          code: LEAVE_ERROR_CODES.LEAVE_BALANCE_NOT_CONFIGURED,
+          message: LEAVE_BALANCE_NOT_CONFIGURED_MESSAGE,
         });
       }
 

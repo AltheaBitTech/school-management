@@ -23,6 +23,7 @@ import { useCan } from '@/lib/auth/use-can';
 import { canApproveOrRejectLeave } from '@/lib/leave/leave-approval-access';
 import {
   approveLeaveRequest,
+  describeLeaveBalanceError,
   formatLeaveStatus,
   getStaffDisplayNameFromLeave,
   listLeaveRequests,
@@ -35,6 +36,7 @@ export default function LeavePage() {
   const { user } = useAuthSession();
   const canCreate = useCan('leave.create');
   const canConfigure = useCan('leave.configure_types');
+  const canManageBalances = useCan('leave.manage_balances');
   const canApprove = canApproveOrRejectLeave(user?.permissions, user?.role?.code);
   const canReject = canApprove;
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
@@ -100,7 +102,7 @@ export default function LeavePage() {
       });
       setRequests(response.data);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to approve leave request');
+      setErrorMessage(describeLeaveBalanceError(error, 'admin', 'Failed to approve leave request'));
     } finally {
       setActingOnId(null);
     }
@@ -138,6 +140,11 @@ export default function LeavePage() {
       icon={EventBusyOutlined}
       actions={
         <>
+          {canManageBalances ? (
+            <Button component={Link} href="/leave/balances" variant="outlined">
+              Balances
+            </Button>
+          ) : null}
           {canConfigure ? (
             <Button component={Link} href="/leave/types" variant="outlined">
               Leave types

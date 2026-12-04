@@ -503,6 +503,16 @@ Do not rely only on a frontend-calculated available balance.
 
 The backend must calculate and validate availability during leave submission/approval.
 
+### Implementation notes
+
+- Only leave types with `tracksBalance = true` need a balance. Types with it off (e.g. on-duty, unpaid) skip all balance checks.
+- A balance "covers" a request when `periodStart <= request.startDate <= periodEnd` for the same staff and leave type.
+- **Submission** (`POST /leave/requests`, `POST /me/leave/requests`) rejects early:
+  - no covering balance → `400 LEAVE_BALANCE_NOT_CONFIGURED`
+  - available < requested duration → `400 INSUFFICIENT_LEAVE_BALANCE`
+- **Approval** re-checks under a `FOR UPDATE` lock on the balance row (authoritative) with the same codes, then increments `usedAmount` in the approval transaction. Submission does not reserve `pendingAmount`, so several pending requests can together exceed the balance; whichever is approved last fails.
+- Admins allocate balances in the web app under **Leave → Balances** (`/leave/balances`, requires `leave.manage_balances`), for selected staff or all active staff at once.
+
 ---
 
 # 15. Leave Request Lifecycle
@@ -971,7 +981,9 @@ POST   /attendance/:id/correction
 POST   /attendance/:id/finalize
 
 GET    /leave/types
-GET    /leave/balances
+GET    /leave/balances            (includes staffName, employeeCode, leaveTypeName)
+POST   /leave/balances            (leave.manage_balances; one staff member)
+POST   /leave/balances/bulk       (leave.manage_balances; { leaveTypeId, staffIds[≤500], periodStart, periodEnd, allocatedAmount, openingBalance? } → { created, skipped }; existing balances for the same period are skipped)
 POST   /leave/requests
 GET    /leave/requests
 GET    /leave/requests/:id
@@ -1148,7 +1160,8 @@ Invalid staff → 404/appropriate resource error
 Unauthorized staff access → 403 or resource-not-found semantics
 Duplicate attendance → conflict/business validation error
 Invalid leave dates → validation error
-Insufficient balance → business rule error
+Insufficient balance → business rule error (INSUFFICIENT_LEAVE_BALANCE)
+No balance allocated for a balance-tracked leave type → business rule error (LEAVE_BALANCE_NOT_CONFIGURED)
 Already approved request → invalid state transition
 Finalized attendance edit → conflict/business rule error
 Inactive staff check-in → business rule error

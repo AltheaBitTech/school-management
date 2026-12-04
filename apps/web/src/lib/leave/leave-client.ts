@@ -1,4 +1,4 @@
-import { apiClient } from '@/lib/api/client';
+import { ApiError, apiClient } from '@/lib/api/client';
 import type { PaginationMeta } from '@/lib/departments/departments-client';
 
 export type LeaveRequestStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
@@ -23,7 +23,10 @@ export interface LeaveBalance {
   id: string;
   organizationId: string;
   staffId: string;
+  staffName?: string;
+  employeeCode?: string;
   leaveTypeId: string;
+  leaveTypeName?: string;
   periodStart: string;
   periodEnd: string;
   openingBalance: number;
@@ -154,6 +157,45 @@ export async function createLeaveBalance(input: {
 }): Promise<LeaveBalance> {
   const response = await apiClient.post<{ data: LeaveBalance }>('/leave/balances', input);
   return response.data;
+}
+
+export async function bulkCreateLeaveBalances(input: {
+  leaveTypeId: string;
+  staffIds: string[];
+  periodStart: string;
+  periodEnd: string;
+  allocatedAmount: number;
+  openingBalance?: number;
+}): Promise<{ created: number; skipped: number }> {
+  const response = await apiClient.post<{ data: { created: number; skipped: number } }>(
+    '/leave/balances/bulk',
+    input,
+  );
+  return response.data;
+}
+
+/**
+ * Turns balance-related leave errors into guidance for the person who can act on them.
+ * `audience` is 'self' for staff self-service and 'admin' for approvers / leave managers.
+ */
+export function describeLeaveBalanceError(
+  error: unknown,
+  audience: 'self' | 'admin',
+  fallback: string,
+): string {
+  if (error instanceof ApiError) {
+    if (error.code === 'LEAVE_BALANCE_NOT_CONFIGURED') {
+      return audience === 'self'
+        ? 'You have no leave balance for this leave type in the selected period. Ask your administrator to allocate one.'
+        : 'This staff member has no leave balance for this leave type in the selected period. Allocate one under Leave → Balances.';
+    }
+    if (error.code === 'INSUFFICIENT_LEAVE_BALANCE') {
+      return audience === 'self'
+        ? 'You do not have enough leave balance for these dates.'
+        : 'This staff member does not have enough leave balance for these dates. Adjust the dates or allocate more under Leave → Balances.';
+    }
+  }
+  return error instanceof Error ? error.message : fallback;
 }
 
 export async function listLeaveRequests(params?: {

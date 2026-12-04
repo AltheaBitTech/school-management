@@ -8,7 +8,11 @@ import { EmploymentStatus, LeaveBalance, Prisma } from '@prisma/client';
 import { buildPaginationMeta } from '../common/dto/pagination-query.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { LEAVE_ERROR_CODES } from './constants/leave.constants';
-import { CreateLeaveBalanceDto, ListLeaveBalancesQueryDto } from './dto/leave-balance.dto';
+import {
+  BulkCreateLeaveBalancesDto,
+  CreateLeaveBalanceDto,
+  ListLeaveBalancesQueryDto,
+} from './dto/leave-balance.dto';
 import { LeaveTypesService } from './leave-types.service';
 import {
   calculateAvailableBalance,
@@ -16,6 +20,21 @@ import {
   formatLeaveDate,
   parseLeaveDate,
 } from './utils/leave.util';
+
+const balanceListInclude = {
+  staff: { select: { firstName: true, lastName: true, displayName: true, employeeCode: true } },
+  leaveType: { select: { name: true } },
+} as const;
+
+type LeaveBalanceWithRelations = LeaveBalance & {
+  staff?: {
+    firstName: string;
+    lastName: string;
+    displayName: string | null;
+    employeeCode: string;
+  };
+  leaveType?: { name: string };
+};
 
 @Injectable()
 export class LeaveBalancesService {
@@ -69,6 +88,67 @@ export class LeaveBalancesService {
     }
   }
 
+  /**
+   * Allocates the same balance to many staff at once. Staff that already have a balance
+   * for this exact leave type + period are skipped rather than failing the whole batch.
+   */
+  async bulkCreate(
+    organizationId: string,
+    dto: BulkCreateLeaveBalancesDto,
+  ): Promise<{ created: number; skipped: number }> {
+    const periodStart = parseLeaveDate(dto.periodStart);
+    const periodEnd = parseLeaveDate(dto.periodEnd);
+
+    if (periodEnd < periodStart) {
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.INVALID_DATE_RANGE,
+        message: 'Period end cannot be before period start',
+      });
+    }
+
+    await this.leaveTypesService.findById(organizationId, dto.leaveTypeId);
+
+    const staffIds = [...new Set(dto.staffIds)];
+    const staff = await this.prisma.staff.findMany({
+      where: { id: { in: staffIds }, organizationId },
+      select: { id: true, employmentStatus: true },
+    });
+
+    if (staff.length !== staffIds.length) {
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.INVALID_STAFF,
+        message: 'One or more staff members do not belong to this organization',
+      });
+    }
+
+    if (staff.some((member) => member.employmentStatus === EmploymentStatus.OFFBOARDED)) {
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.STAFF_NOT_ELIGIBLE,
+        message: 'Leave balance cannot be initialized for offboarded staff',
+      });
+    }
+
+    const openingBalance = dto.openingBalance ?? 0;
+
+    const result = await this.prisma.leaveBalance.createMany({
+      data: staffIds.map((staffId) => ({
+        organizationId,
+        staffId,
+        leaveTypeId: dto.leaveTypeId,
+        periodStart,
+        periodEnd,
+        openingBalance,
+        allocatedAmount: dto.allocatedAmount,
+        adjustmentAmount: 0,
+        usedAmount: 0,
+        pendingAmount: 0,
+      })),
+      skipDuplicates: true,
+    });
+
+    return { created: result.count, skipped: staffIds.length - result.count };
+  }
+
   async list(organizationId: string, query: ListLeaveBalancesQueryDto) {
     const where: Prisma.LeaveBalanceWhereInput = {
       organizationId,
@@ -79,6 +159,7 @@ export class LeaveBalancesService {
     const [items, total] = await Promise.all([
       this.prisma.leaveBalance.findMany({
         where,
+        include: balanceListInclude,
         orderBy: [{ periodStart: 'desc' }, { staffId: 'asc' }],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
@@ -107,12 +188,21 @@ export class LeaveBalancesService {
     return balance;
   }
 
-  toDto(balance: LeaveBalance) {
+  toDto(balance: LeaveBalanceWithRelations) {
     return {
       id: balance.id,
       organizationId: balance.organizationId,
       staffId: balance.staffId,
+      ...(balance.staff
+        ? {
+            staffName:
+              balance.staff.displayName?.trim() ||
+              `${balance.staff.firstName} ${balance.staff.lastName}`.trim(),
+            employeeCode: balance.staff.employeeCode,
+          }
+        : {}),
       leaveTypeId: balance.leaveTypeId,
+      ...(balance.leaveType ? { leaveTypeName: balance.leaveType.name } : {}),
       periodStart: formatLeaveDate(balance.periodStart),
       periodEnd: formatLeaveDate(balance.periodEnd),
       openingBalance: decimalToNumber(balance.openingBalance),

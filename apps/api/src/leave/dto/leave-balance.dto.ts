@@ -1,6 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
   IsDateString,
   IsNumber,
   IsOptional,
@@ -8,6 +12,7 @@ import {
   Min,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { MAX_BULK_LEAVE_BALANCE_STAFF } from '../constants/leave.constants';
 
 export class CreateLeaveBalanceDto {
   @ApiProperty({ format: 'uuid' })
@@ -45,6 +50,41 @@ export class CreateLeaveBalanceDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   adjustmentAmount?: number;
+}
+
+export class BulkCreateLeaveBalancesDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  leaveTypeId!: string;
+
+  @ApiProperty({ type: [String], format: 'uuid', maxItems: MAX_BULK_LEAVE_BALANCE_STAFF })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_BULK_LEAVE_BALANCE_STAFF)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  staffIds!: string[];
+
+  @ApiProperty({ example: '2026-01-01' })
+  @IsDateString()
+  periodStart!: string;
+
+  @ApiProperty({ example: '2026-12-31' })
+  @IsDateString()
+  periodEnd!: string;
+
+  @ApiPropertyOptional({ example: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  openingBalance?: number;
+
+  @ApiProperty({ example: 12 })
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  allocatedAmount!: number;
 }
 
 export class ListLeaveBalancesQueryDto extends PaginationQueryDto {

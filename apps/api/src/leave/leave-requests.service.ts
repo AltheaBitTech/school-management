@@ -17,13 +17,18 @@ import { ApprovalRequestsService } from '../approvals/approval-requests.service'
 import { AuthenticatedUser } from '../auth/types/authenticated-user.types';
 import { buildPaginationMeta } from '../common/dto/pagination-query.dto';
 import { PrismaService } from '../prisma/prisma.service';
-import { LEAVE_ERROR_CODES } from './constants/leave.constants';
+import {
+  LEAVE_BALANCE_NOT_CONFIGURED_MESSAGE,
+  LEAVE_ERROR_CODES,
+} from './constants/leave.constants';
 import { CreateLeaveRequestDto, ListLeaveRequestsQueryDto } from './dto/leave-request.dto';
 import { LeaveTypesService } from './leave-types.service';
 import {
+  calculateAvailableBalance,
   calculateLeaveDuration,
   datesOverlap,
   decimalToNumber,
+  findCoveringLeaveBalance,
   formatLeaveDate,
   parseLeaveDate,
 } from './utils/leave.util';
@@ -131,6 +136,10 @@ export class LeaveRequestsService {
     }
 
     await this.assertNoOverlap(organizationId, dto.staffId, startDate, endDate);
+
+    if (leaveType.tracksBalance) {
+      await this.assertBalanceAvailable(organizationId, dto.staffId, leaveType.id, startDate, duration);
+    }
 
     return this.prisma.$transaction(async (tx) => {
       const request = await tx.leaveRequest.create({
@@ -326,6 +335,38 @@ export class LeaveRequestsService {
     }
   }
 
+
+  /**
+   * Early feedback at submission. Approval re-checks under a row lock, which is authoritative.
+   */
+  private async assertBalanceAvailable(
+    organizationId: string,
+    staffId: string,
+    leaveTypeId: string,
+    startDate: Date,
+    duration: number,
+  ): Promise<void> {
+    const balance = await findCoveringLeaveBalance(this.prisma, {
+      organizationId,
+      staffId,
+      leaveTypeId,
+      date: startDate,
+    });
+
+    if (!balance) {
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.LEAVE_BALANCE_NOT_CONFIGURED,
+        message: LEAVE_BALANCE_NOT_CONFIGURED_MESSAGE,
+      });
+    }
+
+    if (calculateAvailableBalance(balance) < duration) {
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.INSUFFICIENT_LEAVE_BALANCE,
+        message: 'Insufficient leave balance',
+      });
+    }
+  }
   private async assertNoOverlap(
     organizationId: string,
     staffId: string,
