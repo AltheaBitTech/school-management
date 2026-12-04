@@ -6,8 +6,26 @@ import { ApiError } from '@/lib/api/client';
 import { renderWithAppProviders } from '@/test/render-app';
 
 const push = vi.fn();
+const replace = vi.fn();
+let currentSearch = '';
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push, replace: vi.fn() }),
+  useRouter: () => ({ push, replace }),
+  usePathname: () => '/students',
+  useSearchParams: () => new URLSearchParams(currentSearch),
+}));
+
+vi.mock('@/lib/classes/classes-client', () => ({
+  listClasses: vi.fn().mockResolvedValue([
+    {
+      id: 'class-10',
+      name: '10',
+      status: 'ACTIVE',
+      sections: [
+        { id: 'sec-a', classId: 'class-10', name: 'A', status: 'ACTIVE' },
+        { id: 'sec-b', classId: 'class-10', name: 'B', status: 'ACTIVE' },
+      ],
+    },
+  ]),
 }));
 
 vi.mock('next/link', () => ({
@@ -42,6 +60,8 @@ import {
 describe('StudentsPage', () => {
   beforeEach(() => {
     vi.mocked(listStudents).mockReset();
+    replace.mockReset();
+    currentSearch = '';
   });
 
   it('shows a loading state while students are being fetched', () => {
@@ -185,5 +205,109 @@ describe('StudentsPage', () => {
 
     fireEvent.click(await screen.findByText('adm-001'));
     expect(push).toHaveBeenCalledWith('/students/student-1');
+  });
+
+  const ravi = {
+    id: 'student-1',
+    studentCode: 'adm-001',
+    firstName: 'Ravi',
+    lastName: 'Kumar',
+    className: '10',
+    section: 'A',
+    status: 'ACTIVE' as const,
+    createdAt: '2026-09-17T10:00:00.000Z',
+    updatedAt: '2026-09-17T10:00:00.000Z',
+  };
+
+  it('applies class, section and status filters from the URL', async () => {
+    currentSearch = 'classId=class-10&sectionId=sec-a&status=ACTIVE';
+    vi.mocked(listStudents).mockResolvedValue({
+      data: [ravi],
+      meta: { page: 1, pageSize: 50, total: 1, totalPages: 1 },
+    });
+
+    renderWithAppProviders(<StudentsPage />);
+
+    await waitFor(() => {
+      expect(listStudents).toHaveBeenCalledWith(
+        expect.objectContaining({ classId: 'class-10', sectionId: 'sec-a', status: 'ACTIVE', page: 1 }),
+      );
+    });
+    expect(await screen.findByText('1 student in 10 – A')).toBeInTheDocument();
+  });
+
+  it('fills in the class when the URL only names a section', async () => {
+    currentSearch = 'sectionId=sec-b';
+    vi.mocked(listStudents).mockResolvedValue({
+      data: [ravi],
+      meta: { page: 1, pageSize: 50, total: 1, totalPages: 1 },
+    });
+
+    renderWithAppProviders(<StudentsPage />);
+
+    await waitFor(() => {
+      expect(listStudents).toHaveBeenLastCalledWith(
+        expect.objectContaining({ classId: 'class-10', sectionId: 'sec-b' }),
+      );
+    });
+  });
+
+  it('ignores an unknown status in the URL', async () => {
+    currentSearch = 'status=DELETED';
+    vi.mocked(listStudents).mockResolvedValue({
+      data: [],
+      meta: { page: 1, pageSize: 50, total: 0, totalPages: 0 },
+    });
+
+    renderWithAppProviders(<StudentsPage />);
+
+    await waitFor(() => {
+      expect(listStudents).toHaveBeenCalledWith(expect.objectContaining({ status: undefined }));
+    });
+  });
+
+  it('writes filter changes back to the URL', async () => {
+    currentSearch = 'classId=class-10&sectionId=sec-a';
+    vi.mocked(listStudents).mockResolvedValue({
+      data: [],
+      meta: { page: 1, pageSize: 50, total: 0, totalPages: 0 },
+    });
+
+    renderWithAppProviders(<StudentsPage />);
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Status' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Inactive' }));
+
+    expect(replace).toHaveBeenCalledWith('/students?classId=class-10&sectionId=sec-a&status=INACTIVE', {
+      scroll: false,
+    });
+  });
+
+  it('pages through large result sets', async () => {
+    vi.mocked(listStudents).mockResolvedValue({
+      data: [ravi],
+      meta: { page: 1, pageSize: 50, total: 120, totalPages: 3 },
+    });
+
+    renderWithAppProviders(<StudentsPage />);
+
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    await waitFor(() => {
+      expect(listStudents).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }));
+    });
+  });
+
+  it('hides the pager when everything fits on one page', async () => {
+    vi.mocked(listStudents).mockResolvedValue({
+      data: [ravi],
+      meta: { page: 1, pageSize: 50, total: 1, totalPages: 1 },
+    });
+
+    renderWithAppProviders(<StudentsPage />);
+
+    await screen.findByText('adm-001');
+    expect(screen.queryByText(/Page 1 of/)).not.toBeInTheDocument();
   });
 });

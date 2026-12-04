@@ -732,6 +732,8 @@ Status
 Quick actions
 ```
 
+The student list (`/students`) keeps its class, section and status filters in the URL (`?classId=&sectionId=&status=`), so a view can be linked and bookmarked. It pages results 50 at a time through `GET /students?page=`. On the Classes & Sections page, each class or section student count (and its "View students" action) links to `/students?classId=…[&sectionId=…]&status=ACTIVE`, which matches the active-only counts shown there. These links are only rendered for roles with `student.view`. The API scopes these filters to the caller's organization.
+
 The detail page should prioritize:
 
 ```text

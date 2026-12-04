@@ -1,8 +1,23 @@
+import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import ClassesPage from '@/app/(app)/classes/page';
 import { renderWithAppProviders } from '@/test/render-app';
 import { CLASS_FIXTURES } from '@/test/class-fixtures';
+
+vi.mock('next/link', () => ({
+  default: ({ children, href, ...rest }: { children: React.ReactNode; href: string }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+const deniedPermissions = new Set<string>();
+vi.mock('@/lib/auth/use-can', () => ({
+  useCan: (permission: string) => !deniedPermissions.has(permission),
+  useCanEvery: (permissions: string[]) => permissions.every((p) => !deniedPermissions.has(p)),
+}));
 
 vi.mock('@/lib/classes/classes-client', async () => {
   const actual = await vi.importActual<typeof import('@/lib/classes/classes-client')>(
@@ -48,6 +63,31 @@ describe('ClassesPage', () => {
     vi.mocked(createClass).mockReset();
     vi.mocked(createSection).mockReset();
     vi.mocked(setSectionActive).mockReset();
+    deniedPermissions.clear();
+  });
+
+  it('links class and section student counts to the filtered students list', async () => {
+    renderWithAppProviders(<ClassesPage />);
+
+    const grade10 = await screen.findByTestId('class-10');
+    expect(within(grade10).getByRole('link', { name: 'View students of 10' })).toHaveAttribute(
+      'href',
+      '/students?classId=class-10&status=ACTIVE',
+    );
+    expect(within(grade10).getByRole('link', { name: 'View students of 10 – A' })).toHaveAttribute(
+      'href',
+      '/students?classId=class-10&sectionId=sec-a&status=ACTIVE',
+    );
+    expect(within(grade10).getAllByRole('link', { name: 'View students' })).toHaveLength(3);
+  });
+
+  it('shows plain counts without student.view', async () => {
+    deniedPermissions.add('student.view');
+    renderWithAppProviders(<ClassesPage />);
+
+    const grade10 = await screen.findByTestId('class-10');
+    expect(within(grade10).getByText('3 students')).toBeInTheDocument();
+    expect(within(grade10).queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('lists classes with sections, class teachers and student counts', async () => {

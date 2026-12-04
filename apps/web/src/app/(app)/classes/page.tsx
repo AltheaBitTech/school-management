@@ -8,6 +8,7 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import FormControlLabel from '@mui/material/FormControlLabel';
+import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
@@ -20,6 +21,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import ClassOutlined from '@mui/icons-material/ClassOutlined';
+import NextLink from 'next/link';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
 import { SubmitButton } from '@/components/forms/SubmitButton';
@@ -61,6 +63,14 @@ type ConfirmState =
   | { kind: 'section'; section: SchoolSection; activate: boolean }
   | null;
 
+function studentsHref(classId: string, sectionId?: string): string {
+  const params = new URLSearchParams({ classId });
+  if (sectionId) params.set('sectionId', sectionId);
+  // Counts on this page include active students only, so the list matches them.
+  params.set('status', 'ACTIVE');
+  return `/students?${params.toString()}`;
+}
+
 function staffName(staff: StaffMember): string {
   return staff.displayName?.trim() || `${staff.firstName} ${staff.lastName}`.trim();
 }
@@ -68,6 +78,7 @@ function staffName(staff: StaffMember): string {
 export default function ClassesPage() {
   const canManage = useCan('class.manage');
   const canViewStaff = useCan('staff.view');
+  const canViewStudents = useCan('student.view');
   const canAssignSubstitute = useCan('student.attendance.manage') && isAttendanceEnabled();
   const [substituteSection, setSubstituteSection] = useState<{
     id: string;
@@ -362,14 +373,31 @@ export default function ClassesPage() {
                       {schoolClass.termCount} {t.termPlural.toLowerCase()}
                     </Typography>
                   ) : null}
-                  <Typography variant="body2" color="text.secondary">
-                    {schoolClass.studentCount} {schoolClass.studentCount === 1 ? 'student' : 'students'}
-                  </Typography>
+                  {canViewStudents ? (
+                    <Link
+                      component={NextLink}
+                      href={studentsHref(schoolClass.id)}
+                      variant="body2"
+                      underline="hover"
+                      aria-label={`View students of ${schoolClass.name}`}
+                    >
+                      {schoolClass.studentCount} {schoolClass.studentCount === 1 ? 'student' : 'students'}
+                    </Link>
+                  ) : (
+                    <Typography variant="body2" color="text.secondary">
+                      {schoolClass.studentCount} {schoolClass.studentCount === 1 ? 'student' : 'students'}
+                    </Typography>
+                  )}
                   {schoolClass.status !== 'ACTIVE' ? <StatusChip status={schoolClass.status} /> : null}
                 </Stack>
-                {canManage ? (
+                {canManage || canViewStudents ? (
                   <Stack direction="row" spacing={1} flexWrap="wrap">
-                    {schoolClass.status === 'ACTIVE' ? (
+                    {canViewStudents ? (
+                      <Button size="small" component={NextLink} href={studentsHref(schoolClass.id)}>
+                        View students
+                      </Button>
+                    ) : null}
+                    {canManage && schoolClass.status === 'ACTIVE' ? (
                       <Button
                         size="small"
                         startIcon={<AddOutlined />}
@@ -378,18 +406,22 @@ export default function ClassesPage() {
                         Add {groupLc}
                       </Button>
                     ) : null}
-                    <Button size="small" onClick={() => openClassDialog({ mode: 'edit', schoolClass })}>
-                      Edit
-                    </Button>
-                    <Button
-                      size="small"
-                      color={schoolClass.status === 'ACTIVE' ? 'error' : 'primary'}
-                      onClick={() =>
-                        setConfirm({ kind: 'class', schoolClass, activate: schoolClass.status !== 'ACTIVE' })
-                      }
-                    >
-                      {schoolClass.status === 'ACTIVE' ? 'Deactivate' : 'Reactivate'}
-                    </Button>
+                    {canManage ? (
+                      <>
+                        <Button size="small" onClick={() => openClassDialog({ mode: 'edit', schoolClass })}>
+                          Edit
+                        </Button>
+                        <Button
+                          size="small"
+                          color={schoolClass.status === 'ACTIVE' ? 'error' : 'primary'}
+                          onClick={() =>
+                            setConfirm({ kind: 'class', schoolClass, activate: schoolClass.status !== 'ACTIVE' })
+                          }
+                        >
+                          {schoolClass.status === 'ACTIVE' ? 'Deactivate' : 'Reactivate'}
+                        </Button>
+                      </>
+                    ) : null}
                   </Stack>
                 ) : null}
               </Stack>
@@ -406,7 +438,7 @@ export default function ClassesPage() {
                       <TableCell>{t.groupTeacher}</TableCell>
                       <TableCell>Students</TableCell>
                       <TableCell>Status</TableCell>
-                      {canManage || canAssignSubstitute ? <TableCell align="right">Actions</TableCell> : null}
+                      {canManage || canAssignSubstitute || canViewStudents ? <TableCell align="right">Actions</TableCell> : null}
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -417,18 +449,37 @@ export default function ClassesPage() {
                           <TableCell>{section.name}</TableCell>
                           <TableCell>{section.classTeacherName ?? <Box component="span" color="text.secondary">Not assigned</Box>}</TableCell>
                           <TableCell>
-                            <Box component="span" color={full ? 'warning.main' : undefined}>
-                              {section.studentCount}
-                              {section.capacity !== null ? ` / ${section.capacity}` : ''}
-                              {full ? ' (full)' : ''}
-                            </Box>
+                            {canViewStudents ? (
+                              <Link
+                                component={NextLink}
+                                href={studentsHref(schoolClass.id, section.id)}
+                                underline="hover"
+                                color={full ? 'warning.main' : 'primary.main'}
+                                aria-label={`View students of ${schoolClass.name} – ${section.name}`}
+                              >
+                                {section.studentCount}
+                                {section.capacity !== null ? ` / ${section.capacity}` : ''}
+                                {full ? ' (full)' : ''}
+                              </Link>
+                            ) : (
+                              <Box component="span" color={full ? 'warning.main' : undefined}>
+                                {section.studentCount}
+                                {section.capacity !== null ? ` / ${section.capacity}` : ''}
+                                {full ? ' (full)' : ''}
+                              </Box>
+                            )}
                           </TableCell>
                           <TableCell>
                             <StatusChip status={section.status} />
                           </TableCell>
-                          {canManage || canAssignSubstitute ? (
+                          {canManage || canAssignSubstitute || canViewStudents ? (
                             <TableCell align="right">
                               <Stack direction="row" spacing={1} justifyContent="flex-end">
+                                {canViewStudents ? (
+                                  <Button size="small" component={NextLink} href={studentsHref(schoolClass.id, section.id)}>
+                                    View students
+                                  </Button>
+                                ) : null}
                                 {canAssignSubstitute && section.status === 'ACTIVE' ? (
                                   <Button
                                     size="small"

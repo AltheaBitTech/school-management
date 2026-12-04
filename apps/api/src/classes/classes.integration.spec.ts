@@ -104,6 +104,38 @@ describeIfDatabase('Classes integration', () => {
     expect(reloaded.className).toBe('Class 6 - Section Rose');
   });
 
+  it('lists students by class or section and never across organizations', async () => {
+    const grade = await classesService.createClass(orgAId, { name: 'Grade 4' });
+    const sectionA = await classesService.createSection(orgAId, grade.id, { name: 'A' });
+    const sectionB = await classesService.createSection(orgAId, grade.id, { name: 'B' });
+    const stamp = Date.now();
+    const inA = await studentsService.create(orgAId, {
+      studentCode: `lst-a-${stamp}`,
+      firstName: 'Kiran',
+      lastName: 'Das',
+      sectionId: sectionA.id,
+      ...profile,
+    });
+    const inB = await studentsService.create(orgAId, {
+      studentCode: `lst-b-${stamp}`,
+      firstName: 'Nila',
+      lastName: 'Sen',
+      sectionId: sectionB.id,
+      ...profile,
+    });
+    const page = { page: 1, pageSize: 25 };
+
+    const byClass = await studentsService.list(orgAId, { ...page, classId: grade.id });
+    expect(byClass.data.map((s) => s.id).sort()).toEqual([inA.id, inB.id].sort());
+
+    const bySection = await studentsService.list(orgAId, { ...page, sectionId: sectionA.id });
+    expect(bySection.data.map((s) => s.id)).toEqual([inA.id]);
+
+    // Tenant B passing Tenant A's ids gets nothing back.
+    expect((await studentsService.list(orgBId, { ...page, classId: grade.id })).data).toEqual([]);
+    expect((await studentsService.list(orgBId, { ...page, sectionId: sectionA.id })).data).toEqual([]);
+  });
+
   it('matches legacy class and section names and rejects unknown ones', async () => {
     const grade = await classesService.createClass(orgAId, { name: 'Grade 7' });
     const section = await classesService.createSection(orgAId, grade.id, { name: 'B' });

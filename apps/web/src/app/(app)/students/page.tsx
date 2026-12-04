@@ -19,13 +19,13 @@ import AddOutlined from '@mui/icons-material/AddOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import SchoolOutlined from '@mui/icons-material/SchoolOutlined';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { listClasses, type SchoolClass } from '@/lib/classes/classes-client';
 import { StudentImportDialog } from '@/app/(app)/students/StudentImportDialog';
 import { StudentRowActions } from '@/app/(app)/students/StudentRowActions';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
-import { AppTable, EmptyState, LoadingState } from '@/components/ui/AppTable';
+import { AppTable, EmptyState, LoadingState, TablePaginationBar } from '@/components/ui/AppTable';
 import { ListPageShell } from '@/components/ui/ListPageShell';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { ApiError } from '@/lib/api/client';
@@ -43,22 +43,69 @@ import {
 } from '@/lib/students/students-client';
 import { useTerminology } from '@/lib/terminology/use-terminology';
 
+const PAGE_SIZE = 50;
+
+function parseStatus(value: string | null): StudentStatus | '' {
+  return value && (STUDENT_STATUSES as readonly string[]).includes(value) ? (value as StudentStatus) : '';
+}
+
 export default function StudentsPage() {
+  return (
+    <Suspense fallback={<LoadingState label="Loading students" columnCount={7} />}>
+      <StudentsPageContent />
+    </Suspense>
+  );
+}
+
+function StudentsPageContent() {
   const canCreate = useCan('student.create');
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const t = useTerminology();
   const theme = useTheme();
   const isCompact = useMediaQuery(theme.breakpoints.down('md'));
   const [students, setStudents] = useState<Student[]>([]);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StudentStatus | ''>('');
-  const [classFilter, setClassFilter] = useState('');
-  const [sectionFilter, setSectionFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StudentStatus | ''>(() =>
+    parseStatus(searchParams.get('status')),
+  );
+  const [classFilter, setClassFilter] = useState(() => searchParams.get('classId') ?? '');
+  const [sectionFilter, setSectionFilter] = useState(() => searchParams.get('sectionId') ?? '');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [classOptions, setClassOptions] = useState<SchoolClass[]>([]);
   const sectionOptions = useMemo(
     () => classOptions.find((item) => item.id === classFilter)?.sections ?? [],
     [classOptions, classFilter],
   );
+  // Until the options load (or if a link names a missing id), the selects show "All" while the filter still applies.
+  const classSelectValue = classOptions.some((item) => item.id === classFilter) ? classFilter : '';
+  const sectionSelectValue = sectionOptions.some((item) => item.id === sectionFilter) ? sectionFilter : '';
+  const scopeLabel = useMemo(() => {
+    const schoolClass = classOptions.find((item) => item.id === classFilter);
+    if (!schoolClass) return null;
+    const section = schoolClass.sections.find((item) => item.id === sectionFilter);
+    return section ? `${schoolClass.name} – ${section.name}` : schoolClass.name;
+  }, [classOptions, classFilter, sectionFilter]);
+
+  /** Applies filter changes, resets paging and mirrors them in the URL so the view can be shared. */
+  function updateFilters(next: { classId?: string; sectionId?: string; status?: StudentStatus | '' }) {
+    const classId = next.classId ?? classFilter;
+    const sectionId = next.sectionId ?? sectionFilter;
+    const status = next.status ?? statusFilter;
+    setClassFilter(classId);
+    setSectionFilter(sectionId);
+    setStatusFilter(status);
+    setPage(1);
+    const params = new URLSearchParams();
+    if (classId) params.set('classId', classId);
+    if (sectionId) params.set('sectionId', sectionId);
+    if (status) params.set('status', status);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
@@ -71,6 +118,13 @@ export default function StudentsPage() {
       .catch(() => setClassOptions([]));
   }, []);
 
+  // A link may carry only a section; fill in its class so the dropdowns show the selection.
+  useEffect(() => {
+    if (classFilter || !sectionFilter) return;
+    const owner = classOptions.find((item) => item.sections.some((section) => section.id === sectionFilter));
+    if (owner) setClassFilter(owner.id);
+  }, [classOptions, classFilter, sectionFilter]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -81,8 +135,8 @@ export default function StudentsPage() {
 
       try {
         const response = await listStudents({
-          page: 1,
-          pageSize: 100,
+          page,
+          pageSize: PAGE_SIZE,
           search: search.trim() || undefined,
           status: statusFilter || undefined,
           classId: classFilter || undefined,
@@ -90,6 +144,8 @@ export default function StudentsPage() {
         });
         if (!cancelled) {
           setStudents(response.data);
+          setTotal(response.meta?.total ?? response.data.length);
+          setTotalPages(response.meta?.totalPages ?? 1);
         }
       } catch (error) {
         if (cancelled) {
@@ -112,7 +168,7 @@ export default function StudentsPage() {
     return () => {
       cancelled = true;
     };
-  }, [search, statusFilter, classFilter, sectionFilter, refreshKey]);
+  }, [search, statusFilter, classFilter, sectionFilter, page, refreshKey]);
 
   if (isForbidden) {
     return <ForbiddenState />;
@@ -147,18 +203,18 @@ export default function StudentsPage() {
         <TextField
           label="Search students"
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
           placeholder={`Name, student code, or ${t.unit.toLowerCase()}`}
           sx={{ minWidth: { sm: 280 }, flex: 1 }}
         />
         <TextField
           select
           label={t.unit}
-          value={classFilter}
-          onChange={(event) => {
-            setClassFilter(event.target.value);
-            setSectionFilter('');
-          }}
+          value={classSelectValue}
+          onChange={(event) => updateFilters({ classId: event.target.value, sectionId: '' })}
           sx={{ minWidth: 180 }}
         >
           <MenuItem value="">All {t.unitPlural.toLowerCase()}</MenuItem>
@@ -172,8 +228,8 @@ export default function StudentsPage() {
         <TextField
           select
           label={t.group}
-          value={sectionFilter}
-          onChange={(event) => setSectionFilter(event.target.value)}
+          value={sectionSelectValue}
+          onChange={(event) => updateFilters({ sectionId: event.target.value })}
           disabled={!classFilter}
           sx={{ minWidth: 140 }}
         >
@@ -188,7 +244,7 @@ export default function StudentsPage() {
           select
           label="Status"
           value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value as StudentStatus | '')}
+          onChange={(event) => updateFilters({ status: event.target.value as StudentStatus | '' })}
           sx={{ minWidth: 200 }}
         >
           <MenuItem value="">All statuses</MenuItem>
@@ -201,6 +257,13 @@ export default function StudentsPage() {
       </Stack>
       }
     >
+      {!isLoading && !errorMessage && students.length > 0 ? (
+        <Typography variant="body2" color="text.secondary" data-testid="students-summary">
+          {total} {total === 1 ? 'student' : 'students'}
+          {scopeLabel ? ` in ${scopeLabel}` : ''}
+        </Typography>
+      ) : null}
+
       {isLoading ? <LoadingState label="Loading students" columnCount={7} /> : null}
 
       {errorMessage && !isLoading ? <Alert severity="error">{errorMessage}</Alert> : null}
@@ -309,6 +372,10 @@ export default function StudentsPage() {
             ))}
           </TableBody>
         </AppTable>
+      ) : null}
+
+      {!isLoading && students.length > 0 ? (
+        <TablePaginationBar page={page} totalPages={totalPages} onPageChange={setPage} />
       ) : null}
     </ListPageShell>
 
