@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyShortcut, FaceSignalTracker, formatCountdown, ProctorEventBuffer, remainingMs } from './proctoring';
+import { autoSubmitRetryDelayMs, classifyShortcut, FaceSignalTracker, formatCountdown, ProctorEventBuffer, remainingMs } from './proctoring';
 
 const key = (k: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }> = {}) => ({
   key: k,
@@ -78,5 +78,11 @@ describe('countdown helpers', () => {
   it('formats minutes and hours', () => {
     expect(formatCountdown(65_000)).toBe('01:05');
     expect(formatCountdown(3_725_000)).toBe('1:02:05');
+  });
+});
+
+describe('autoSubmitRetryDelayMs', () => {
+  it('backs off exponentially and caps at 10 s', () => {
+    expect([1, 2, 3, 4, 10].map(autoSubmitRetryDelayMs)).toEqual([2_000, 4_000, 8_000, 10_000, 10_000]);
   });
 });

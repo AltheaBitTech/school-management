@@ -28,6 +28,12 @@ export const EXAM_DEADLINE_GRACE_MS = 15_000;
 export const EXAM_ONLINE_WINDOW_MS = 45_000;
 
 export const EXAM_MAX_QUESTIONS = 300;
+
+/**
+ * Interactive-transaction options for closing and grading attempts. Prisma's 5 s default is too
+ * tight when the API and database are in different regions (serverless + hosted Postgres).
+ */
+export const EXAM_FINALIZE_TX_OPTIONS = { maxWait: 10_000, timeout: 20_000 } as const;
 export const EXAM_MAX_OPTIONS = 8;
 export const EXAM_MAX_DURATION_MINUTES = 600;
 export const EXAM_MAX_EVENTS_PER_BATCH = 25;
@@ -51,3 +57,6 @@ export const EXAM_VIOLATION_EVENT_TYPES: ReadonlySet<ExamProctorEventType> = new
 export const CLIENT_REPORTABLE_EVENT_TYPES = Object.values(ExamProctorEventType).filter(
   (type) => type !== ExamProctorEventType.SESSION_REPLACED,
 );
+
+/** Cancelling a running exam closes and grades every open attempt in one transaction. */
+export const EXAM_CANCEL_TX_OPTIONS = { maxWait: 10_000, timeout: 60_000 } as const;

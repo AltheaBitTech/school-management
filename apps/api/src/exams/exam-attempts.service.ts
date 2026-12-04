@@ -21,6 +21,7 @@ import { StudentContextService } from '../student-self/student-context.service';
 import {
   EXAM_DEADLINE_GRACE_MS,
   EXAM_ERROR_CODES,
+  EXAM_FINALIZE_TX_OPTIONS,
   EXAM_VIOLATION_EVENT_TYPES,
 } from './constants/exam.constants';
 import {
@@ -175,6 +176,16 @@ export class ExamAttemptsService {
     if (isSingleAnswerType(question.type) && selected.length > 1) throw this.invalidAnswer('Choose only one option');
 
     const answeredCount = await this.prisma.$transaction(async (tx) => {
+      // Lock the attempt before touching answers: finalize locks attempt → answers, so taking the
+      // same order here avoids deadlocks with a concurrent submit, and the re-check stops an answer
+      // from landing after the attempt was closed.
+      await tx.$queryRaw`SELECT id FROM "ExamAttempt" WHERE id = ${attemptId}::uuid FOR UPDATE`;
+      const current = await tx.examAttempt.findFirstOrThrow({
+        where: { id: attemptId, organizationId },
+        select: { status: true },
+      });
+      if (current.status !== ExamAttemptStatus.IN_PROGRESS) throw this.attemptClosed(current.status);
+
       if (selected.length === 0) {
         await tx.examAnswer.deleteMany({ where: { organizationId, attemptId, questionId } });
       } else {
@@ -190,7 +201,8 @@ export class ExamAttemptsService {
         data: { answeredCount: count, lastHeartbeatAt: new Date() },
       });
       return count;
-    });
+      // The attempt lock can be held by a finalize that is grading; wait for it like a finalize would.
+    }, EXAM_FINALIZE_TX_OPTIONS);
     return { data: { questionId, selectedOptionIds: selected, answeredCount } };
   }
 
@@ -234,7 +246,7 @@ export class ExamAttemptsService {
         return tx.examAttempt.findFirstOrThrow({ where: { id: attemptId, organizationId } });
       }
       return updated;
-    });
+    }, EXAM_FINALIZE_TX_OPTIONS);
 
     return { data: this.attemptState({ ...state, exam: attempt.exam }) };
   }
@@ -247,6 +259,7 @@ export class ExamAttemptsService {
         status: ExamAttemptStatus.SUBMITTED,
         submittedAt: now < attempt.deadlineAt ? now : attempt.deadlineAt,
       }),
+      EXAM_FINALIZE_TX_OPTIONS,
     );
     const closed = await this.prisma.examAttempt.findFirstOrThrow({
       where: { id: attemptId, organizationId: user.organizationId },
@@ -364,6 +377,7 @@ export class ExamAttemptsService {
           submittedAt: now,
           terminatedReason: `Reached the limit of ${limit} proctoring violations`,
         }),
+        EXAM_FINALIZE_TX_OPTIONS,
       );
       throw this.attemptClosed(ExamAttemptStatus.TERMINATED);
     }
@@ -461,6 +475,7 @@ export class ExamAttemptsService {
           status: ExamAttemptStatus.AUTO_SUBMITTED,
           submittedAt: attempt.deadlineAt,
         }),
+        EXAM_FINALIZE_TX_OPTIONS,
       );
       throw this.attemptClosed(ExamAttemptStatus.AUTO_SUBMITTED);
     }

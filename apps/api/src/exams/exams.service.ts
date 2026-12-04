@@ -16,7 +16,7 @@ import {
 import { AuthenticatedUser } from '../auth/types/authenticated-user.types';
 import { buildPaginationMeta } from '../common/dto/pagination-query.dto';
 import { PrismaService } from '../prisma/prisma.service';
-import { EXAM_ERROR_CODES, EXAM_MAX_QUESTIONS } from './constants/exam.constants';
+import { EXAM_CANCEL_TX_OPTIONS, EXAM_ERROR_CODES, EXAM_MAX_QUESTIONS } from './constants/exam.constants';
 import {
   CreateExamDto,
   ListExamsQueryDto,
@@ -346,7 +346,7 @@ export class ExamsService {
         });
       }
       await tx.exam.update({ where: { id: examId }, data: { status: ExamStatus.CANCELLED, cancelledAt: now } });
-    });
+    }, EXAM_CANCEL_TX_OPTIONS);
     return this.get(organizationId, examId);
   }
 

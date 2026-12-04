@@ -30,6 +30,14 @@ shape); `ExamAttempt` (one per student per exam) → `ExamAnswer`, `ExamProctorE
   until deadline + 15 s grace. Expired attempts are auto-submitted lazily on any read (no cron needed).
 - **Grading**: exact-set match (multiple choice is all-or-nothing); wrong answers deduct `negativeMarks`; unanswered = 0.
   Finalization is guarded by `status = IN_PROGRESS`, so submit / auto-submit / termination grade exactly once.
+  Answer rows are graded with one `updateMany` per distinct `(isCorrect, marks)` pair (constant round trips), and
+  finalizing transactions use `EXAM_FINALIZE_TX_OPTIONS` (20 s) instead of Prisma's 5 s default. Every writer locks
+  the attempt row before its answers (`saveAnswer` re-checks `IN_PROGRESS` under the lock), so a save racing a submit
+  cannot deadlock or land after the attempt closed. Prisma tx timeouts / deadlocks / pool timeouts
+  (`P2028`/`P2034`/`P2024`, and raw-query `P2010` with SQLSTATE `40P01`/`55P03`/`40001`) surface as 503
+  `TRANSIENT_DB_ERROR` (retryable) rather than 500. When the timer expires, the client auto-submits and retries a
+  failed submit with backoff (2 s, 4 s, 8 s, then 10 s). After deadline + grace the server closes the attempt itself
+  and answers 409 `EXAM_ATTEMPT_CLOSED`, which ends the retries.
 - **Results**: released by `exam.publish` only after the exam ends. A `MISCONDUCT` review withholds the student's score.
 
 ## Proctoring (free, in-browser)

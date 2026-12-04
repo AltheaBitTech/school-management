@@ -301,4 +301,57 @@ describeIfDatabase('Exams integration', () => {
     const attempt = await prisma.examAttempt.findUniqueOrThrow({ where: { id: paper.attempt.id } });
     expect(attempt).toMatchObject({ status: ExamAttemptStatus.TERMINATED, terminatedReason: 'Exam cancelled' });
   });
+
+  it('grades a long paper on manual submit, even with an answer save racing the submit', async () => {
+    const now = Date.now();
+    const student = await makeStudent(orgAId, 'long-paper', null);
+    const exam = await exams.create(orgAId, admin, {
+      title: 'Long quiz',
+      startAt: new Date(now - 60_000).toISOString(),
+      endAt: new Date(now + 3_600_000).toISOString(),
+      durationMinutes: 30,
+    });
+    const questionCount = 40;
+    for (let index = 0; index < questionCount; index += 1) {
+      await exams.addQuestion(orgAId, exam.id, {
+        type: ExamQuestionType.SINGLE_CHOICE, text: `Q${index}`, marks: 2, negativeMarks: 0.5, options: options([0], ['Right', 'Wrong']),
+      });
+    }
+    await exams.setTargets(orgAId, exam.id, { classIds: [], sectionIds: [], studentIds: [student.id] });
+    await exams.publish(orgAId, exam.id);
+
+    const { data: paper } = await attempts.start(student.user, exam.id, {}, {});
+    const pick = (questionId: string, text: string) =>
+      paper.questions.find((question) => question.id === questionId)!.options.find((option) => option.text === text)!.id;
+    const [lastQuestion, ...others] = paper.questions.map((question) => question.id);
+    // 30 right, 9 wrong; the last question is saved concurrently with the submit.
+    for (const [index, questionId] of others.entries()) {
+      await attempts.saveAnswer(student.user, paper.attempt.id, questionId, {
+        sessionToken: paper.sessionToken,
+        selectedOptionIds: [pick(questionId, index < 30 ? 'Right' : 'Wrong')],
+      });
+    }
+
+    const [save, submit] = await Promise.allSettled([
+      attempts.saveAnswer(student.user, paper.attempt.id, lastQuestion, {
+        sessionToken: paper.sessionToken,
+        selectedOptionIds: [pick(lastQuestion, 'Right')],
+      }),
+      attempts.submit(student.user, paper.attempt.id, { sessionToken: paper.sessionToken }),
+    ]);
+    expect(submit).toMatchObject({ status: 'fulfilled', value: { data: { status: ExamAttemptStatus.SUBMITTED } } });
+    // The racing save either landed before the submit or was refused as closed, never a raw DB error.
+    const lastSaved = save.status === 'fulfilled';
+    if (!lastSaved) expect(save.reason).toMatchObject({ response: { code: 'EXAM_ATTEMPT_CLOSED' } });
+
+    const graded = await prisma.examAttempt.findUniqueOrThrow({ where: { id: paper.attempt.id }, include: { answers: true } });
+    const correct = 30 + (lastSaved ? 1 : 0);
+    expect(graded.correctCount).toBe(correct);
+    expect(graded.score?.toNumber()).toBe(correct * 2 - 9 * 0.5);
+    expect(graded.answers).toHaveLength(lastSaved ? questionCount : questionCount - 1);
+    for (const answer of graded.answers) {
+      expect(answer.isCorrect).not.toBeNull();
+      expect(answer.marksAwarded?.toNumber()).toBe(answer.isCorrect ? 2 : -0.5);
+    }
+  });
 });

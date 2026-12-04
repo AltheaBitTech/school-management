@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ExamAttemptStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { EXAM_DEADLINE_GRACE_MS } from './constants/exam.constants';
+import { EXAM_DEADLINE_GRACE_MS, EXAM_FINALIZE_TX_OPTIONS } from './constants/exam.constants';
 import { gradeAttempt } from './utils/exam-grading.util';
 
 type FinalStatus = Exclude<ExamAttemptStatus, 'IN_PROGRESS'>;
@@ -70,13 +70,19 @@ export class ExamGradingService {
       new Map(attempt.answers.map((answer) => [answer.questionId, answer.selectedOptionIds])),
     );
 
-    const answerIdByQuestion = new Map(attempt.answers.map((answer) => [answer.questionId, answer.id]));
+    // One updateMany per distinct (isCorrect, marks) pair keeps the round trips constant, so a
+    // long paper cannot push the transaction past its timeout.
+    const groups = new Map<string, { isCorrect: boolean; marksAwarded: number; questionIds: string[] }>();
     for (const graded of result.answers) {
-      const answerId = answerIdByQuestion.get(graded.questionId);
-      if (!answerId) continue;
-      await tx.examAnswer.update({
-        where: { id: answerId },
-        data: { isCorrect: graded.isCorrect, marksAwarded: graded.marksAwarded },
+      const key = `${graded.isCorrect}:${graded.marksAwarded}`;
+      const group = groups.get(key) ?? { isCorrect: graded.isCorrect, marksAwarded: graded.marksAwarded, questionIds: [] };
+      group.questionIds.push(graded.questionId);
+      groups.set(key, group);
+    }
+    for (const group of groups.values()) {
+      await tx.examAnswer.updateMany({
+        where: { organizationId, attemptId, questionId: { in: group.questionIds } },
+        data: { isCorrect: group.isCorrect, marksAwarded: group.marksAwarded },
       });
     }
 
@@ -113,6 +119,7 @@ export class ExamGradingService {
             status: ExamAttemptStatus.AUTO_SUBMITTED,
             submittedAt: attempt.deadlineAt,
           }),
+          EXAM_FINALIZE_TX_OPTIONS,
         );
       } catch (error) {
         this.logger.warn(

@@ -3,7 +3,7 @@ import { ExamAttemptStatus, ExamReviewOutcome, Prisma } from '@prisma/client';
 import { AuthenticatedUser } from '../auth/types/authenticated-user.types';
 import { buildPaginationMeta } from '../common/dto/pagination-query.dto';
 import { PrismaService } from '../prisma/prisma.service';
-import { EXAM_ERROR_CODES, EXAM_MAX_ROSTER, EXAM_ONLINE_WINDOW_MS } from './constants/exam.constants';
+import { EXAM_ERROR_CODES, EXAM_FINALIZE_TX_OPTIONS, EXAM_MAX_ROSTER, EXAM_ONLINE_WINDOW_MS } from './constants/exam.constants';
 import { ListExamRosterQueryDto, ReviewExamAttemptDto, TerminateExamAttemptDto } from './dto/exam.dto';
 import { ExamEligibilityService } from './exam-eligibility.service';
 import { ExamGradingService } from './exam-grading.service';
@@ -228,7 +228,7 @@ export class ExamMonitoringService {
           message: 'This attempt has already finished',
         });
       }
-    });
+    }, EXAM_FINALIZE_TX_OPTIONS);
     return this.attemptDetail(organizationId, examId, attemptId);
   }
 

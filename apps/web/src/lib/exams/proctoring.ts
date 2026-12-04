@@ -107,6 +107,14 @@ export function remainingMs(deadlineAt: string, clockOffsetMs: number, now = Dat
   return Math.max(0, new Date(deadlineAt).getTime() - (now + clockOffsetMs));
 }
 
+/**
+ * Delay before retrying a failed automatic submit: 2 s, 4 s, 8 s, then every 10 s. The server
+ * auto-submits on its own once deadline + grace passes, so the retries always end.
+ */
+export function autoSubmitRetryDelayMs(failedAttempts: number): number {
+  return Math.min(2_000 * 2 ** Math.max(0, failedAttempts - 1), 10_000);
+}
+
 export function formatCountdown(ms: number): string {
   const totalSeconds = Math.ceil(ms / 1000);
   const hours = Math.floor(totalSeconds / 3600);

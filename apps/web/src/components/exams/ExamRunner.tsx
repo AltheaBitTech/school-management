@@ -24,7 +24,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ApiError } from '@/lib/api/client';
 import { formatDuration, formatMarks, formatProctorEvent, type ExamAttemptStatus, type ProctorEventType } from '@/lib/exams/exams-client';
 import { requestCamera, startFaceMonitor, stopStream, type FaceMonitorHandle } from '@/lib/exams/face-monitor';
-import { FaceSignalTracker, formatCountdown, ProctorEventBuffer, remainingMs } from '@/lib/exams/proctoring';
+import { autoSubmitRetryDelayMs, FaceSignalTracker, formatCountdown, ProctorEventBuffer, remainingMs } from '@/lib/exams/proctoring';
 import {
   getMyExam,
   readExamSessionToken,
@@ -85,6 +85,9 @@ export function ExamRunner({ examId }: { examId: string }) {
   const clockOffsetRef = useRef(0);
   const pendingRef = useRef(new Map<string, string[]>());
   const finishedRef = useRef(false);
+  /** Failed automatic submits so far, and when the next one may run (backoff). */
+  const autoSubmitFailuresRef = useRef(0);
+  const nextAutoSubmitAtRef = useRef(0);
 
   const running = stage.kind === 'running' && paper !== null && attempt !== null;
   const sessionToken = paper?.sessionToken ?? '';
@@ -295,7 +298,8 @@ export function ExamRunner({ examId }: { examId: string }) {
     return () => clearInterval(timer);
   }, [applyState, attemptId, handleSessionError, persistAnswer, running, sessionToken]);
 
-  const submit = useCallback(async () => {
+  /** `auto` is the timer-expiry submit: it retries with backoff instead of showing an error. */
+  const submit = useCallback(async (auto = false) => {
     setIsSubmitting(true);
     try {
       const events = bufferRef.current.drain();
@@ -303,7 +307,13 @@ export function ExamRunner({ examId }: { examId: string }) {
       await Promise.all([...pendingRef.current].map(([questionId, selected]) => persistAnswer(questionId, selected)));
       applyState(await submitExam(attemptId, sessionToken));
     } catch (error) {
-      if (!handleSessionError(error)) showError(error instanceof Error ? error.message : 'Could not submit. Check your connection and try again.');
+      if (handleSessionError(error)) return;
+      if (auto) {
+        autoSubmitFailuresRef.current += 1;
+        nextAutoSubmitAtRef.current = Date.now() + autoSubmitRetryDelayMs(autoSubmitFailuresRef.current);
+      } else {
+        showError(error instanceof Error ? error.message : 'Could not submit. Check your connection and try again.');
+      }
     } finally {
       setIsSubmitting(false);
       setConfirmSubmit(false);
@@ -318,8 +328,8 @@ export function ExamRunner({ examId }: { examId: string }) {
     return () => clearInterval(timer);
   }, [running]);
   useEffect(() => {
-    if (running && remaining <= 0 && !isSubmitting) void submit();
-  }, [isSubmitting, remaining, running, submit]);
+    if (running && remaining <= 0 && !isSubmitting && now >= nextAutoSubmitAtRef.current) void submit(true);
+  }, [isSubmitting, now, remaining, running, submit]);
 
   useEffect(() => {
     if (!running) return;
@@ -500,10 +510,10 @@ export function ExamRunner({ examId }: { examId: string }) {
               <Chip
                 icon={<TimerOutlined />}
                 color={remaining < 5 * 60_000 ? 'error' : 'primary'}
-                label={formatCountdown(remaining)}
+                label={remaining > 0 ? formatCountdown(remaining) : 'Time is up · submitting…'}
                 sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}
                 aria-live="polite"
-                aria-label={`Time left ${formatCountdown(remaining)}`}
+                aria-label={remaining > 0 ? `Time left ${formatCountdown(remaining)}` : 'Time is up. Submitting your answers.'}
               />
               <Button variant="contained" onClick={() => setConfirmSubmit(true)} disabled={isSubmitting}>
                 Submit
@@ -657,7 +667,7 @@ export function ExamRunner({ examId }: { examId: string }) {
             }
             confirmLabel="Submit"
             isConfirming={isSubmitting}
-            onConfirm={() => void submit()}
+            onConfirm={() => void submit(false)}
             onCancel={() => setConfirmSubmit(false)}
           />
         </Box>

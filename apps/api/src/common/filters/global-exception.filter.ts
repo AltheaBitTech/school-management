@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { getRequestId } from '../middleware/correlation-id.middleware';
 import { AppConfig, CONFIGURATION_KEY } from '../../config/configuration';
@@ -88,6 +89,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       };
     }
 
+    if (isTransientTransactionError(exception)) {
+      return {
+        statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+        code: 'TRANSIENT_DB_ERROR',
+        message: 'The server was busy and could not finish your request. Please try again.',
+      };
+    }
+
     if (exception instanceof HttpException) {
       const statusCode = exception.getStatus();
       const exceptionResponse = exception.getResponse();
@@ -130,6 +139,30 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       message: exception instanceof Error ? exception.message : 'Internal server error',
     };
   }
+}
+
+const TRANSIENT_PRISMA_CODES = new Set([
+  'P2024', // timed out fetching a connection from the pool
+  'P2028', // interactive transaction timed out / already closed
+  'P2034', // write conflict or deadlock
+]);
+
+/** Postgres SQLSTATEs that mean "retry": deadlock, lock not available, serialization failure. */
+const TRANSIENT_SQLSTATES = ['40P01', '55P03', '40001'];
+
+/**
+ * Transaction timeouts, pool exhaustion, deadlocks and lock conflicts are safe to retry; surface
+ * them as 503 rather than an opaque 500. Raw queries (`SELECT … FOR UPDATE` via `$queryRaw`)
+ * report these as P2010 with the SQLSTATE in `meta.code`, not as P2034.
+ */
+export function isTransientTransactionError(exception: unknown): boolean {
+  if (!(exception instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  if (TRANSIENT_PRISMA_CODES.has(exception.code)) return true;
+  if (exception.code !== 'P2010') return false;
+  const sqlState = (exception.meta as { code?: unknown } | undefined)?.code;
+  return typeof sqlState === 'string'
+    ? TRANSIENT_SQLSTATES.includes(sqlState)
+    : TRANSIENT_SQLSTATES.some((state) => exception.message.includes(state));
 }
 
 function isFileTooLarge(exception: unknown): boolean {
