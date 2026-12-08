@@ -4,7 +4,7 @@ export interface FeaturesConfig {
   attendanceEnabled: boolean;
 }
 
-function parseBooleanEnv(value: string | undefined, defaultValue: boolean): boolean {
+export function parseBooleanEnv(value: string | undefined, defaultValue: boolean): boolean {
   if (value === undefined || value.trim() === '') {
     return defaultValue;
   }

@@ -1974,3 +1974,7 @@ The schema should be rich enough to support the required school operations, but 
 In particular:
 
 > **Model the business domains clearly, preserve history, enforce invariants in the database where possible, and keep tenant isolation non-optional.**
+
+## AI assistant tables
+
+`KnowledgeDocument`, `KnowledgeSource`, `KnowledgeChunk` (pgvector `vector(1024)`, HNSW cosine index created by hand in migration `20261208120000_ai_assistant`), `AssistantConversation` and `AssistantMessage`. The migration requires the Postgres `vector` extension. See [19-AI-ASSISTANT.md](19-AI-ASSISTANT.md).

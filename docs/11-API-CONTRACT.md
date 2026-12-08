@@ -908,3 +908,7 @@ Business complexity belongs in well-defined backend modules, while the public AP
 ## Online exams
 
 See [18-EXAMS.md](18-EXAMS.md) for the `/exams` and `/student-self/exams` endpoints.
+
+## AI assistant
+
+See [19-AI-ASSISTANT.md](19-AI-ASSISTANT.md) for `/assistant/conversations` (including the SSE message stream), `/assistant/knowledge-documents` and `GET /cron/assistant-reindex`.

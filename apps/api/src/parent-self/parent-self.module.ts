@@ -10,5 +10,6 @@ import { ParentSelfService } from './parent-self.service';
   imports: [forwardRef(() => AuthModule), PermissionsModule, TransportModule],
   controllers: [ParentSelfController],
   providers: [ParentSelfService, PermissionsGuard],
+  exports: [ParentSelfService],
 })
 export class ParentSelfModule {}

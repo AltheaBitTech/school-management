@@ -135,6 +135,9 @@ export const ORGANIZATION_ROLE_DEFINITIONS: SystemRoleDefinition[] = [
       'transport.manage',
       'transport.assign',
       'report.transport.view',
+      'assistant.use',
+      'assistant.knowledge.view',
+      'assistant.knowledge.manage',
     ],
   },
   {
@@ -145,6 +148,7 @@ export const ORGANIZATION_ROLE_DEFINITIONS: SystemRoleDefinition[] = [
       'staff.self.attendance.view',
       'staff.self.leave.view',
       'staff.self.leave.create',
+      'assistant.use',
     ],
   },
   {
@@ -189,6 +193,9 @@ export const ORGANIZATION_ROLE_DEFINITIONS: SystemRoleDefinition[] = [
       'transport.manage',
       'transport.assign',
       'report.transport.view',
+      'assistant.use',
+      'assistant.knowledge.view',
+      'assistant.knowledge.manage',
     ],
   },
   {
@@ -208,6 +215,7 @@ export const ORGANIZATION_ROLE_DEFINITIONS: SystemRoleDefinition[] = [
       'complaint.create',
       'file.create',
       'file.view',
+      'assistant.use',
     ],
   },
   {
@@ -223,12 +231,13 @@ export const ORGANIZATION_ROLE_DEFINITIONS: SystemRoleDefinition[] = [
       'document.generate',
       'document.download',
       'transport.view',
+      'assistant.use',
     ],
   },
   {
     code: ORGANIZATION_ROLE_CODES.MAINTENANCE_STAFF,
     name: 'Maintenance Staff',
-    permissions: ['complaint.view', 'complaint.update', 'notice.view', 'file.create'],
+    permissions: ['complaint.view', 'complaint.update', 'notice.view', 'file.create', 'assistant.use'],
   },
   {
     code: ORGANIZATION_ROLE_CODES.ACCOUNTANT,
@@ -251,6 +260,7 @@ export const ORGANIZATION_ROLE_DEFINITIONS: SystemRoleDefinition[] = [
       'approval.submit',
       'report.fees.view',
       'report.visitors.view',
+      'assistant.use',
     ],
   },
   {
@@ -265,11 +275,12 @@ export const ORGANIZATION_ROLE_DEFINITIONS: SystemRoleDefinition[] = [
       'event.view',
       'student.self.transport.view',
       'student.self.exam.take',
+      'assistant.use',
     ],
   },
   {
     code: ORGANIZATION_ROLE_CODES.PARENT,
     name: 'Parent',
-    permissions: ['parent.portal.view', 'notice.view', 'student.self.transport.view'],
+    permissions: ['parent.portal.view', 'notice.view', 'student.self.transport.view', 'assistant.use'],
   },
 ];

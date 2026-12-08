@@ -4,6 +4,7 @@ import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
 import AnnouncementOutlined from '@mui/icons-material/AnnouncementOutlined';
+import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined';
 import ClassOutlined from '@mui/icons-material/ClassOutlined';
 import ApprovalOutlined from '@mui/icons-material/ApprovalOutlined';
 import BadgeOutlined from '@mui/icons-material/BadgeOutlined';
@@ -59,6 +60,7 @@ import { ColorModeToggle } from '@/components/layout/ColorModeToggle';
 import { brandVars } from '@/theme/theme';
 import { useTerminology } from '@/lib/terminology/use-terminology';
 import { useAuthSession } from '@/components/providers/AuthSessionProvider';
+import { AssistantLauncher } from '@/components/assistant/AssistantLauncher';
 import type { AuthUser } from '@/lib/auth/auth-client';
 import {
   hasPermission,
@@ -185,6 +187,12 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'ID cards',
         icon: BadgeOutlined,
         requiredPermission: 'organization.settings.update',
+      },
+      {
+        href: '/assistant/knowledge',
+        label: 'Assistant knowledge',
+        icon: AutoAwesomeOutlined,
+        requiredPermission: 'assistant.knowledge.view',
       },
       {
         href: '/settings/roles',
@@ -901,6 +909,7 @@ export function AppShell({ children }: AppShellProps) {
           {children}
         </Box>
       </Box>
+      {isPlatformOrg ? null : <AssistantLauncher />}
     </Box>
   );
 }

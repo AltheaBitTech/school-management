@@ -1,5 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
+import { EnvironmentAssistantVariables } from './assistant.configuration';
 import { EnvironmentAuthVariables } from './auth.configuration';
 import { EnvironmentEmailVariables } from './email.configuration';
 import { EnvironmentStorageVariables } from './storage.configuration';
@@ -26,6 +27,12 @@ export function validateEnvironment(config: Record<string, unknown>): Record<str
     SUPABASE_SERVICE_ROLE_KEY: config.SUPABASE_SERVICE_ROLE_KEY,
     SUPABASE_STORAGE_BUCKET: config.SUPABASE_STORAGE_BUCKET,
     FEATURE_ATTENDANCE_ENABLED: config.FEATURE_ATTENDANCE_ENABLED,
+    FEATURE_ASSISTANT_ENABLED: config.FEATURE_ASSISTANT_ENABLED,
+    ANTHROPIC_API_KEY: config.ANTHROPIC_API_KEY,
+    VOYAGE_API_KEY: config.VOYAGE_API_KEY,
+    ASSISTANT_MODEL: config.ASSISTANT_MODEL,
+    ASSISTANT_EFFORT: config.ASSISTANT_EFFORT,
+    ASSISTANT_MAX_TOOL_ITERATIONS: config.ASSISTANT_MAX_TOOL_ITERATIONS,
   };
 
   const validated = plainToInstance(EnvironmentVariables, normalized, {
@@ -44,6 +51,10 @@ export function validateEnvironment(config: Record<string, unknown>): Record<str
     enableImplicitConversion: true,
   });
 
+  const assistantValidated = plainToInstance(EnvironmentAssistantVariables, normalized, {
+    enableImplicitConversion: true,
+  });
+
   const errors = [
     ...validateSync(validated, {
       skipMissingProperties: false,
@@ -55,6 +66,9 @@ export function validateEnvironment(config: Record<string, unknown>): Record<str
       skipMissingProperties: false,
     }),
     ...validateSync(storageValidated, {
+      skipMissingProperties: false,
+    }),
+    ...validateSync(assistantValidated, {
       skipMissingProperties: false,
     }),
   ];

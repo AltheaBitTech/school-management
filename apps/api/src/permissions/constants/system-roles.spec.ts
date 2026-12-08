@@ -50,7 +50,7 @@ describe('system-roles', () => {
     expect(role?.permissions).toContain('approval.approve');
   });
 
-  it('keeps maintenance staff limited to complaint work, notices, and file upload', () => {
+  it('keeps maintenance staff limited to complaint work, notices, file upload and the assistant', () => {
     const role = ORGANIZATION_ROLE_DEFINITIONS.find(
       (definition) => definition.code === ORGANIZATION_ROLE_CODES.MAINTENANCE_STAFF,
     );
@@ -60,6 +60,18 @@ describe('system-roles', () => {
       'complaint.update',
       'notice.view',
       'file.create',
+      'assistant.use',
     ]);
+  });
+
+  it('grants assistant.use to every organization role and knowledge management only to leadership', () => {
+    for (const role of ORGANIZATION_ROLE_DEFINITIONS) {
+      expect(role.permissions).toContain('assistant.use');
+      const managesKnowledge = role.permissions.includes('assistant.knowledge.manage');
+      expect(managesKnowledge).toBe(
+        role.code === ORGANIZATION_ROLE_CODES.SCHOOL_ADMIN ||
+          role.code === ORGANIZATION_ROLE_CODES.PRINCIPAL,
+      );
+    }
   });
 });

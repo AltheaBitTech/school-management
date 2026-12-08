@@ -1,12 +1,14 @@
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+  provider        = "prisma-client-js"
+  binaryTargets   = ["native", "rhel-openssl-3.0.x"]
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [vector]
 }
 
 enum InstitutionType {
@@ -247,99 +249,102 @@ enum EventParticipantType {
 }
 
 model Organization {
-  id        String             @id @default(uuid()) @db.Uuid
-  name      String
-  code      String             @unique
-  institutionType InstitutionType @default(SCHOOL)
-  status    OrganizationStatus @default(ACTIVE)
-  createdAt DateTime           @default(now())
-  updatedAt DateTime           @updatedAt
+  id              String             @id @default(uuid()) @db.Uuid
+  name            String
+  code            String             @unique
+  institutionType InstitutionType    @default(SCHOOL)
+  status          OrganizationStatus @default(ACTIVE)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
-  settings    OrganizationSettings?
-  users       User[]
-  roles       Role[]
-  departments Department[]
-  staff       Staff[]
-  attendance  StaffAttendance[]
-  studentAttendance StudentAttendance[]
+  settings                     OrganizationSettings?
+  users                        User[]
+  roles                        Role[]
+  departments                  Department[]
+  staff                        Staff[]
+  attendance                   StaffAttendance[]
+  studentAttendance            StudentAttendance[]
   sectionAttendanceSubstitutes SectionAttendanceSubstitute[]
-  leaveTypes  LeaveType[]
-  leaveBalances LeaveBalance[]
-  leaveRequests LeaveRequest[]
-  complaints  Complaint[]
-  complaintHistories ComplaintHistory[]
-  notices     Notice[]
-  noticeAudiences NoticeAudience[]
-  noticeAttachments NoticeAttachment[]
-  noticeReads NoticeRead[]
-  complaintAttachments ComplaintAttachment[]
-  visitors    Visitor[]
-  visitorHistories VisitorHistory[]
-  assetCategories AssetCategory[]
-  assets      Asset[]
-  assetMaintenances AssetMaintenance[]
-  assetTransfers AssetTransfer[]
-  assetHistories AssetHistory[]
-  files       File[]
-  students    Student[]
-  academicUnits AcademicUnit[]
-  sections      Section[]
-  documentTemplates DocumentTemplate[]
-  generatedDocuments GeneratedDocument[]
-  approvalWorkflows ApprovalWorkflow[]
-  approvalRequests ApprovalRequest[]
-  venues      Venue[]
-  events      Event[]
-  eventParticipants EventParticipant[]
-  auditLogs   AuditLog[]
-  notifications Notification[]
-  feeStructures FeeStructure[]
-  studentFees StudentFee[]
-  feePayments FeePayment[]
-  registrationRequests OrganizationRegistrationRequest[]
-  passwordResetTokens PasswordResetToken[]
-  operationalRequests OperationalRequest[]
-  parentStudentLinks ParentStudentLink[]
-  subscription OrganizationSubscription?
-  transportRoutes TransportRoute[]
-  transportStops TransportStop[]
-  transportVehicles TransportVehicle[]
-  transportAssignments StudentTransportAssignment[]
-  exams              Exam[]
-  examQuestions      ExamQuestion[]
-  examQuestionOptions ExamQuestionOption[]
-  examTargets        ExamTarget[]
-  examAttempts       ExamAttempt[]
-  examAnswers        ExamAnswer[]
-  examProctorEvents  ExamProctorEvent[]
+  leaveTypes                   LeaveType[]
+  leaveBalances                LeaveBalance[]
+  leaveRequests                LeaveRequest[]
+  complaints                   Complaint[]
+  complaintHistories           ComplaintHistory[]
+  notices                      Notice[]
+  noticeAudiences              NoticeAudience[]
+  noticeAttachments            NoticeAttachment[]
+  noticeReads                  NoticeRead[]
+  complaintAttachments         ComplaintAttachment[]
+  visitors                     Visitor[]
+  visitorHistories             VisitorHistory[]
+  assetCategories              AssetCategory[]
+  assets                       Asset[]
+  assetMaintenances            AssetMaintenance[]
+  assetTransfers               AssetTransfer[]
+  assetHistories               AssetHistory[]
+  files                        File[]
+  students                     Student[]
+  academicUnits                AcademicUnit[]
+  sections                     Section[]
+  documentTemplates            DocumentTemplate[]
+  generatedDocuments           GeneratedDocument[]
+  approvalWorkflows            ApprovalWorkflow[]
+  approvalRequests             ApprovalRequest[]
+  venues                       Venue[]
+  events                       Event[]
+  eventParticipants            EventParticipant[]
+  auditLogs                    AuditLog[]
+  notifications                Notification[]
+  feeStructures                FeeStructure[]
+  studentFees                  StudentFee[]
+  feePayments                  FeePayment[]
+  registrationRequests         OrganizationRegistrationRequest[]
+  passwordResetTokens          PasswordResetToken[]
+  operationalRequests          OperationalRequest[]
+  parentStudentLinks           ParentStudentLink[]
+  subscription                 OrganizationSubscription?
+  transportRoutes              TransportRoute[]
+  transportStops               TransportStop[]
+  transportVehicles            TransportVehicle[]
+  transportAssignments         StudentTransportAssignment[]
+  exams                        Exam[]
+  examQuestions                ExamQuestion[]
+  examQuestionOptions          ExamQuestionOption[]
+  examTargets                  ExamTarget[]
+  examAttempts                 ExamAttempt[]
+  examAnswers                  ExamAnswer[]
+  examProctorEvents            ExamProctorEvent[]
+  knowledgeDocuments           KnowledgeDocument[]
+  knowledgeSources             KnowledgeSource[]
+  assistantConversations       AssistantConversation[]
 
   @@index([status])
 }
 
 model OrganizationRegistrationRequest {
-  id                        String   @id @default(uuid()) @db.Uuid
+  id                        String          @id @default(uuid()) @db.Uuid
   organizationName          String
   preferredOrganizationCode String?
   institutionType           InstitutionType @default(SCHOOL)
-  contactEmail              String   @unique
-  contactFirstName String
-  contactLastName  String
-  contactPhone     String?  @unique
-  address          String?
-  city             String?
-  state            String?
-  country          String   @default("India")
-  adminPasswordHash String?
-  status           String   @default("PENDING")
-  rejectionReason  String?
-  approvedAt       DateTime?
-  approvedByUserId String?  @db.Uuid
-  organizationId   String?  @unique @db.Uuid
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  contactEmail              String          @unique
+  contactFirstName          String
+  contactLastName           String
+  contactPhone              String?         @unique
+  address                   String?
+  city                      String?
+  state                     String?
+  country                   String          @default("India")
+  adminPasswordHash         String?
+  status                    String          @default("PENDING")
+  rejectionReason           String?
+  approvedAt                DateTime?
+  approvedByUserId          String?         @db.Uuid
+  organizationId            String?         @unique @db.Uuid
+  createdAt                 DateTime        @default(now())
+  updatedAt                 DateTime        @updatedAt
 
-  approvedByUser   User?        @relation("ApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
-  organization     Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  approvedByUser User?         @relation("ApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
   @@index([contactEmail])
@@ -401,9 +406,9 @@ model Event {
   cancelledAt     DateTime?
   completedAt     DateTime?
 
-  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  venue        Venue               @relation(fields: [venueId], references: [id], onDelete: Restrict)
-  createdBy    User                @relation("EventCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  venue        Venue              @relation(fields: [venueId], references: [id], onDelete: Restrict)
+  createdBy    User               @relation("EventCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
   participants EventParticipant[]
 
   @@index([organizationId, status, startAt])
@@ -415,7 +420,7 @@ model EventParticipant {
   id              String               @id @default(uuid()) @db.Uuid
   organizationId  String               @db.Uuid
   eventId         String               @db.Uuid
-  participantType  EventParticipantType
+  participantType EventParticipantType
   participantId   String               @db.Uuid
   createdAt       DateTime             @default(now())
 
@@ -438,42 +443,44 @@ model User {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  userRoles       UserRole[]
-  refreshSessions RefreshSession[]
-  staffProfile    Staff?
-  studentProfile  Student?
-  correctedAttendance StaffAttendance[] @relation("AttendanceCorrectedBy")
-  decidedLeaveRequests LeaveRequest[] @relation("LeaveRequestDecidedBy")
-  createdComplaints Complaint[] @relation("ComplaintCreatedBy")
-  complaintHistoryEntries ComplaintHistory[] @relation("ComplaintHistoryActor")
-  createdNotices Notice[] @relation("NoticeCreatedBy")
-  noticeReads NoticeRead[]
-  createdVisitors Visitor[] @relation("VisitorCreatedBy")
-  visitorHistoryEntries VisitorHistory[] @relation("VisitorHistoryActor")
-  createdAssets Asset[] @relation("AssetCreatedBy")
-  assetMaintenanceEntries AssetMaintenance[] @relation("AssetMaintenanceCreatedBy")
-  assetTransfers AssetTransfer[] @relation("AssetTransferredBy")
-  assetHistoryEntries AssetHistory[] @relation("AssetHistoryActor")
-  createdFiles File[] @relation("FileCreatedBy")
-  createdDocumentTemplates DocumentTemplate[] @relation("DocumentTemplateCreatedBy")
-  generatedDocuments GeneratedDocument[] @relation("GeneratedDocumentCreatedBy")
-  submittedApprovalRequests ApprovalRequest[] @relation("ApprovalRequestSubmittedBy")
-  approvalActions ApprovalAction[] @relation("ApprovalActionActor")
-  configuredApprovalLevels ApprovalLevel[] @relation("ApprovalLevelUser")
-  createdEvents Event[] @relation("EventCreatedBy")
-  auditLogEntries AuditLog[] @relation("AuditLogActor")
-  notifications Notification[] @relation("NotificationRecipient")
-  recordedFeePayments FeePayment[] @relation("FeePaymentCreatedBy")
-  approvedRegistrations OrganizationRegistrationRequest[] @relation("ApprovedBy")
-  passwordResetTokens PasswordResetToken[]
-  submittedOperationalRequests OperationalRequest[] @relation("OperationalRequestSubmittedBy")
-  parentStudentLinks ParentStudentLink[] @relation("ParentStudentLinkParent")
-  markedStudentAttendance StudentAttendance[] @relation("StudentAttendanceMarkedBy")
-  createdSectionSubstitutes SectionAttendanceSubstitute[] @relation("SectionSubstituteCreatedBy")
-  createdExams Exam[] @relation("ExamCreatedBy")
-  terminatedExamAttempts ExamAttempt[] @relation("ExamAttemptTerminatedBy")
-  reviewedExamAttempts ExamAttempt[] @relation("ExamAttemptReviewedBy")
+  organization                 Organization                      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  userRoles                    UserRole[]
+  refreshSessions              RefreshSession[]
+  staffProfile                 Staff?
+  studentProfile               Student?
+  correctedAttendance          StaffAttendance[]                 @relation("AttendanceCorrectedBy")
+  decidedLeaveRequests         LeaveRequest[]                    @relation("LeaveRequestDecidedBy")
+  createdComplaints            Complaint[]                       @relation("ComplaintCreatedBy")
+  complaintHistoryEntries      ComplaintHistory[]                @relation("ComplaintHistoryActor")
+  createdNotices               Notice[]                          @relation("NoticeCreatedBy")
+  noticeReads                  NoticeRead[]
+  createdVisitors              Visitor[]                         @relation("VisitorCreatedBy")
+  visitorHistoryEntries        VisitorHistory[]                  @relation("VisitorHistoryActor")
+  createdAssets                Asset[]                           @relation("AssetCreatedBy")
+  assetMaintenanceEntries      AssetMaintenance[]                @relation("AssetMaintenanceCreatedBy")
+  assetTransfers               AssetTransfer[]                   @relation("AssetTransferredBy")
+  assetHistoryEntries          AssetHistory[]                    @relation("AssetHistoryActor")
+  createdFiles                 File[]                            @relation("FileCreatedBy")
+  createdDocumentTemplates     DocumentTemplate[]                @relation("DocumentTemplateCreatedBy")
+  generatedDocuments           GeneratedDocument[]               @relation("GeneratedDocumentCreatedBy")
+  submittedApprovalRequests    ApprovalRequest[]                 @relation("ApprovalRequestSubmittedBy")
+  approvalActions              ApprovalAction[]                  @relation("ApprovalActionActor")
+  configuredApprovalLevels     ApprovalLevel[]                   @relation("ApprovalLevelUser")
+  createdEvents                Event[]                           @relation("EventCreatedBy")
+  auditLogEntries              AuditLog[]                        @relation("AuditLogActor")
+  notifications                Notification[]                    @relation("NotificationRecipient")
+  recordedFeePayments          FeePayment[]                      @relation("FeePaymentCreatedBy")
+  approvedRegistrations        OrganizationRegistrationRequest[] @relation("ApprovedBy")
+  passwordResetTokens          PasswordResetToken[]
+  submittedOperationalRequests OperationalRequest[]              @relation("OperationalRequestSubmittedBy")
+  parentStudentLinks           ParentStudentLink[]               @relation("ParentStudentLinkParent")
+  markedStudentAttendance      StudentAttendance[]               @relation("StudentAttendanceMarkedBy")
+  createdSectionSubstitutes    SectionAttendanceSubstitute[]     @relation("SectionSubstituteCreatedBy")
+  createdExams                 Exam[]                            @relation("ExamCreatedBy")
+  terminatedExamAttempts       ExamAttempt[]                     @relation("ExamAttemptTerminatedBy")
+  reviewedExamAttempts         ExamAttempt[]                     @relation("ExamAttemptReviewedBy")
+  uploadedKnowledgeDocuments   KnowledgeDocument[]               @relation("KnowledgeDocumentUploadedBy")
+  assistantConversations       AssistantConversation[]
 
   @@unique([organizationId, email])
   @@unique([email])
@@ -481,23 +488,25 @@ model User {
 }
 
 model Role {
-  id             String   @id @default(uuid()) @db.Uuid
-  organizationId String?  @db.Uuid
-  code           String
-  name           String
-  description    String?
+  id                      String    @id @default(uuid()) @db.Uuid
+  organizationId          String?   @db.Uuid
+  code                    String
+  name                    String
+  description             String?
   /// True for roles seeded from code (system-roles.ts). System roles cannot be deleted or renamed.
   isSystem                Boolean   @default(false)
   /// Set when an admin edits a system role's permissions; the seed then only adds new permissions.
   permissionsCustomizedAt DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
 
   organization    Organization?    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   rolePermissions RolePermission[]
   userRoles       UserRole[]
-  approvalLevels  ApprovalLevel[] @relation("ApprovalLevelRole")
+  approvalLevels  ApprovalLevel[]  @relation("ApprovalLevelRole")
   refreshSessions RefreshSession[]
+
+  assistantConversations AssistantConversation[]
 
   /// Organization-scoped uniqueness. Platform roles (organizationId = null) also rely on
   /// manual SQL index Role_platform_code_key — see prisma/MIGRATION-NOTES.md.
@@ -592,7 +601,7 @@ model Department {
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   staff           Staff[]
   noticeAudiences NoticeAudience[]
   assets          Asset[]
@@ -621,21 +630,21 @@ model Staff {
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 
-  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  user             User?        @relation(fields: [userId], references: [id], onDelete: Restrict)
-  photoFile        File?        @relation("StaffPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
-  department       Department?  @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  reportingManager Staff?       @relation("StaffReportingHierarchy", fields: [reportingManagerId], references: [id], onDelete: Restrict)
-  directReports    Staff[]      @relation("StaffReportingHierarchy")
-  classTeacherOf   Section[]    @relation("SectionClassTeacher")
-  substituteFor    SectionAttendanceSubstitute[] @relation("SectionSubstituteStaff")
-  attendance       StaffAttendance[]
-  leaveBalances    LeaveBalance[]
-  leaveRequests    LeaveRequest[]
+  organization       Organization                  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user               User?                         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  photoFile          File?                         @relation("StaffPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
+  department         Department?                   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  reportingManager   Staff?                        @relation("StaffReportingHierarchy", fields: [reportingManagerId], references: [id], onDelete: Restrict)
+  directReports      Staff[]                       @relation("StaffReportingHierarchy")
+  classTeacherOf     Section[]                     @relation("SectionClassTeacher")
+  substituteFor      SectionAttendanceSubstitute[] @relation("SectionSubstituteStaff")
+  attendance         StaffAttendance[]
+  leaveBalances      LeaveBalance[]
+  leaveRequests      LeaveRequest[]
   assignedComplaints Complaint[]
-  hostedVisitors     Visitor[] @relation("VisitorHost")
-  assignedAssets     Asset[] @relation("AssetAssignedStaff")
-  drivenVehicles     TransportVehicle[] @relation("TransportVehicleDriver")
+  hostedVisitors     Visitor[]                     @relation("VisitorHost")
+  assignedAssets     Asset[]                       @relation("AssetAssignedStaff")
+  drivenVehicles     TransportVehicle[]            @relation("TransportVehicleDriver")
 
   @@unique([organizationId, employeeCode])
   @@index([organizationId, employeeCode])
@@ -685,7 +694,7 @@ model LeaveType {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   balances     LeaveBalance[]
   requests     LeaveRequest[]
 
@@ -718,29 +727,29 @@ model LeaveBalance {
 }
 
 model LeaveRequest {
-  id               String             @id @default(uuid()) @db.Uuid
-  organizationId   String             @db.Uuid
-  staffId          String             @db.Uuid
-  leaveTypeId      String             @db.Uuid
-  startDate        DateTime           @db.Date
-  endDate          DateTime           @db.Date
-  duration         Decimal            @db.Decimal(6, 2)
-  halfDayPart      HalfDayPart?
-  reason           String?
-  attachmentFileId String?            @db.Uuid
-  status           LeaveRequestStatus @default(PENDING_APPROVAL)
-  submittedAt      DateTime           @default(now())
-  decidedAt        DateTime?
-  decidedByUserId  String?            @db.Uuid
-  approvalRequestId String?           @unique @db.Uuid
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
+  id                String             @id @default(uuid()) @db.Uuid
+  organizationId    String             @db.Uuid
+  staffId           String             @db.Uuid
+  leaveTypeId       String             @db.Uuid
+  startDate         DateTime           @db.Date
+  endDate           DateTime           @db.Date
+  duration          Decimal            @db.Decimal(6, 2)
+  halfDayPart       HalfDayPart?
+  reason            String?
+  attachmentFileId  String?            @db.Uuid
+  status            LeaveRequestStatus @default(PENDING_APPROVAL)
+  submittedAt       DateTime           @default(now())
+  decidedAt         DateTime?
+  decidedByUserId   String?            @db.Uuid
+  approvalRequestId String?            @unique @db.Uuid
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  staff          Staff        @relation(fields: [staffId], references: [id], onDelete: Restrict)
-  leaveType      LeaveType    @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
-  decidedBy      User?        @relation("LeaveRequestDecidedBy", fields: [decidedByUserId], references: [id], onDelete: Restrict)
-  attachmentFile File?        @relation("LeaveAttachment", fields: [attachmentFileId], references: [id], onDelete: SetNull)
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  staff           Staff            @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  leaveType       LeaveType        @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  decidedBy       User?            @relation("LeaveRequestDecidedBy", fields: [decidedByUserId], references: [id], onDelete: Restrict)
+  attachmentFile  File?            @relation("LeaveAttachment", fields: [attachmentFileId], references: [id], onDelete: SetNull)
   approvalRequest ApprovalRequest? @relation(fields: [approvalRequestId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, staffId])
@@ -763,15 +772,16 @@ model File {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  createdBy        User          @relation("FileCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  staffPhotos           Staff[]              @relation("StaffPhoto")
-  leaveAttachments      LeaveRequest[]     @relation("LeaveAttachment")
-  generatedDocuments    GeneratedDocument[]
-  complaintAttachments  ComplaintAttachment[]
-  noticeAttachments     NoticeAttachment[]
-  visitorPhotos         Visitor[]            @relation("VisitorPhoto")
-  organizationLogos     OrganizationSettings[] @relation("OrganizationLogo")
+  organization         Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy            User                   @relation("FileCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  staffPhotos          Staff[]                @relation("StaffPhoto")
+  leaveAttachments     LeaveRequest[]         @relation("LeaveAttachment")
+  generatedDocuments   GeneratedDocument[]
+  complaintAttachments ComplaintAttachment[]
+  noticeAttachments    NoticeAttachment[]
+  visitorPhotos        Visitor[]              @relation("VisitorPhoto")
+  organizationLogos    OrganizationSettings[] @relation("OrganizationLogo")
+  knowledgeDocuments   KnowledgeDocument[]
 
   @@index([organizationId, createdAt])
   @@index([organizationId, id])
@@ -799,16 +809,16 @@ model Student {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
-  sectionRef   Section?     @relation(fields: [sectionId], references: [id], onDelete: Restrict)
-  studentFees      StudentFee[]
-  assignedAssets   Asset[]      @relation("AssetAssignedStudent")
-  parentLinks      ParentStudentLink[]
+  organization         Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user                 User?                        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sectionRef           Section?                     @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  studentFees          StudentFee[]
+  assignedAssets       Asset[]                      @relation("AssetAssignedStudent")
+  parentLinks          ParentStudentLink[]
   transportAssignments StudentTransportAssignment[]
-  attendance       StudentAttendance[]
-  examTargets      ExamTarget[]
-  examAttempts     ExamAttempt[]
+  attendance           StudentAttendance[]
+  examTargets          ExamTarget[]
+  examAttempts         ExamAttempt[]
 
   @@unique([organizationId, studentCode])
   @@index([organizationId, status])
@@ -849,10 +859,10 @@ model Section {
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  academicUnit AcademicUnit @relation(fields: [classId], references: [id], onDelete: Restrict)
-  classTeacher Staff?       @relation("SectionClassTeacher", fields: [classTeacherId], references: [id], onDelete: SetNull)
-  students     Student[]
+  organization          Organization                  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  academicUnit          AcademicUnit                  @relation(fields: [classId], references: [id], onDelete: Restrict)
+  classTeacher          Staff?                        @relation("SectionClassTeacher", fields: [classTeacherId], references: [id], onDelete: SetNull)
+  students              Student[]
   studentAttendance     StudentAttendance[]
   attendanceSubstitutes SectionAttendanceSubstitute[]
   examTargets           ExamTarget[]
@@ -919,8 +929,8 @@ model DocumentTemplate {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  createdBy    User?        @relation("DocumentTemplateCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy          User?               @relation("DocumentTemplateCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   generatedDocuments GeneratedDocument[]
 
   @@unique([organizationId, documentType])
@@ -967,9 +977,9 @@ model Complaint {
   updatedAt         DateTime          @updatedAt
   closedAt          DateTime?
 
-  organization    Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  createdBy       User               @relation("ComplaintCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  assignedToStaff Staff?                 @relation(fields: [assignedToStaffId], references: [id], onDelete: Restrict)
+  organization    Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy       User                  @relation("ComplaintCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  assignedToStaff Staff?                @relation(fields: [assignedToStaffId], references: [id], onDelete: Restrict)
   history         ComplaintHistory[]
   attachments     ComplaintAttachment[]
 
@@ -1011,8 +1021,8 @@ model Notice {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  createdBy    User             @relation("NoticeCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy    User               @relation("NoticeCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
   audiences    NoticeAudience[]
   reads        NoticeRead[]
   attachments  NoticeAttachment[]
@@ -1070,14 +1080,14 @@ model ComplaintAttachment {
 }
 
 model NoticeRead {
-  id              String    @id @default(uuid()) @db.Uuid
-  organizationId  String    @db.Uuid
-  noticeId        String    @db.Uuid
-  userId          String    @db.Uuid
-  readAt          DateTime
-  acknowledgedAt  DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  noticeId       String    @db.Uuid
+  userId         String    @db.Uuid
+  readAt         DateTime
+  acknowledgedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   notice       Notice       @relation(fields: [noticeId], references: [id], onDelete: Restrict)
@@ -1106,11 +1116,11 @@ model Visitor {
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
-  organization  Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  hostStaff     Staff            @relation("VisitorHost", fields: [hostStaffId], references: [id], onDelete: Restrict)
-  createdBy     User             @relation("VisitorCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  photoFile     File?            @relation("VisitorPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
-  history       VisitorHistory[]
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  hostStaff    Staff            @relation("VisitorHost", fields: [hostStaffId], references: [id], onDelete: Restrict)
+  createdBy    User             @relation("VisitorCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  photoFile    File?            @relation("VisitorPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
+  history      VisitorHistory[]
 
   @@unique([organizationId, visitorCode])
   @@index([organizationId, status, checkInAt])
@@ -1152,39 +1162,39 @@ model AssetCategory {
 }
 
 model Asset {
-  id               String      @id @default(uuid()) @db.Uuid
-  organizationId   String      @db.Uuid
-  assetCode        String
-  categoryId       String      @db.Uuid
-  name             String
-  description      String?
-  serialNumber     String?
-  barcode          String?
-  qrCode           String?
-  purchaseDate     DateTime?   @db.Date
-  purchaseCost     Decimal?    @db.Decimal(12, 2)
-  warrantyStartDate DateTime?  @db.Date
-  warrantyEndDate  DateTime?   @db.Date
-  departmentId     String?     @db.Uuid
-  location         String?
-  assignedStaffId    String?     @db.Uuid
-  assignedStudentId  String?     @db.Uuid
-  status             AssetStatus
-  retiredAt        DateTime?
-  retirementReason String?
-  createdByUserId  String      @db.Uuid
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
+  id                String      @id @default(uuid()) @db.Uuid
+  organizationId    String      @db.Uuid
+  assetCode         String
+  categoryId        String      @db.Uuid
+  name              String
+  description       String?
+  serialNumber      String?
+  barcode           String?
+  qrCode            String?
+  purchaseDate      DateTime?   @db.Date
+  purchaseCost      Decimal?    @db.Decimal(12, 2)
+  warrantyStartDate DateTime?   @db.Date
+  warrantyEndDate   DateTime?   @db.Date
+  departmentId      String?     @db.Uuid
+  location          String?
+  assignedStaffId   String?     @db.Uuid
+  assignedStudentId String?     @db.Uuid
+  status            AssetStatus
+  retiredAt         DateTime?
+  retirementReason  String?
+  createdByUserId   String      @db.Uuid
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
 
-  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  category       AssetCategory       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  department     Department?         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  assignedStaff    Staff?              @relation("AssetAssignedStaff", fields: [assignedStaffId], references: [id], onDelete: Restrict)
-  assignedStudent  Student?            @relation("AssetAssignedStudent", fields: [assignedStudentId], references: [id], onDelete: SetNull)
-  createdBy        User                @relation("AssetCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  maintenances   AssetMaintenance[]
-  transfers      AssetTransfer[]
-  history        AssetHistory[]
+  organization    Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  category        AssetCategory      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  department      Department?        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  assignedStaff   Staff?             @relation("AssetAssignedStaff", fields: [assignedStaffId], references: [id], onDelete: Restrict)
+  assignedStudent Student?           @relation("AssetAssignedStudent", fields: [assignedStudentId], references: [id], onDelete: SetNull)
+  createdBy       User               @relation("AssetCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  maintenances    AssetMaintenance[]
+  transfers       AssetTransfer[]
+  history         AssetHistory[]
 
   @@unique([organizationId, assetCode])
   @@unique([organizationId, serialNumber])
@@ -1223,18 +1233,18 @@ model AssetMaintenance {
 }
 
 model AssetTransfer {
-  id                String    @id @default(uuid()) @db.Uuid
-  organizationId    String    @db.Uuid
-  assetId           String    @db.Uuid
-  fromDepartmentId  String?   @db.Uuid
-  toDepartmentId    String?   @db.Uuid
-  fromLocation      String?
-  toLocation        String?
-  fromStaffId       String?   @db.Uuid
-  toStaffId         String?   @db.Uuid
-  reason            String?
-  transferredByUserId String  @db.Uuid
-  transferredAt     DateTime
+  id                  String   @id @default(uuid()) @db.Uuid
+  organizationId      String   @db.Uuid
+  assetId             String   @db.Uuid
+  fromDepartmentId    String?  @db.Uuid
+  toDepartmentId      String?  @db.Uuid
+  fromLocation        String?
+  toLocation          String?
+  fromStaffId         String?  @db.Uuid
+  toStaffId           String?  @db.Uuid
+  reason              String?
+  transferredByUserId String   @db.Uuid
+  transferredAt       DateTime
 
   organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   asset         Asset        @relation(fields: [assetId], references: [id], onDelete: Restrict)
@@ -1309,9 +1319,9 @@ model ApprovalRequest {
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt
 
-  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  workflow     ApprovalWorkflow    @relation(fields: [workflowId], references: [id], onDelete: Restrict)
-  submittedBy  User                @relation("ApprovalRequestSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  workflow     ApprovalWorkflow @relation(fields: [workflowId], references: [id], onDelete: Restrict)
+  submittedBy  User             @relation("ApprovalRequestSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
   actions      ApprovalAction[]
   leaveRequest LeaveRequest?
 
@@ -1393,18 +1403,18 @@ model AuditLog {
 }
 
 model Notification {
-  id              String               @id @default(uuid()) @db.Uuid
-  organizationId  String               @db.Uuid
-  recipientUserId String               @db.Uuid
-  channel         NotificationChannel  @default(IN_APP)
+  id              String              @id @default(uuid()) @db.Uuid
+  organizationId  String              @db.Uuid
+  recipientUserId String              @db.Uuid
+  channel         NotificationChannel @default(IN_APP)
   eventKey        String
   title           String
   body            String
-  status          NotificationStatus   @default(PENDING)
+  status          NotificationStatus  @default(PENDING)
   readAt          DateTime?
   metadata        Json?
   requestId       String?
-  createdAt       DateTime             @default(now())
+  createdAt       DateTime            @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   recipient    User         @relation("NotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Restrict)
@@ -1518,7 +1528,7 @@ model TransportRoute {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   stops        TransportStop[]
   assignments  StudentTransportAssignment[]
 
@@ -1535,8 +1545,8 @@ model TransportStop {
   address        String?
   pickupTime     String?
 
-  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  route        TransportRoute @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  organization Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  route        TransportRoute               @relation(fields: [routeId], references: [id], onDelete: Cascade)
   assignments  StudentTransportAssignment[]
 
   @@unique([routeId, sequence])
@@ -1554,8 +1564,8 @@ model TransportVehicle {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  driver       Staff?       @relation("TransportVehicleDriver", fields: [driverStaffId], references: [id], onDelete: SetNull)
+  organization Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  driver       Staff?                       @relation("TransportVehicleDriver", fields: [driverStaffId], references: [id], onDelete: SetNull)
   assignments  StudentTransportAssignment[]
 
   @@unique([organizationId, registrationNumber])
@@ -1574,10 +1584,10 @@ model StudentTransportAssignment {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  student      Student          @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  route        TransportRoute   @relation(fields: [routeId], references: [id], onDelete: Restrict)
-  stop         TransportStop    @relation(fields: [stopId], references: [id], onDelete: Restrict)
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  student      Student           @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  route        TransportRoute    @relation(fields: [routeId], references: [id], onDelete: Restrict)
+  stop         TransportStop     @relation(fields: [stopId], references: [id], onDelete: Restrict)
   vehicle      TransportVehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, studentId])
@@ -1810,4 +1820,123 @@ model ExamProctorEvent {
 
   @@index([organizationId, attemptId, occurredAt])
   @@index([organizationId, examId, type])
+}
+
+// ---------------------------------------------------------------------------
+// AI assistant (docs/19-AI-ASSISTANT.md)
+// ---------------------------------------------------------------------------
+
+enum KnowledgeSourceType {
+  NOTICE
+  KNOWLEDGE_DOCUMENT
+  PRODUCT_HELP
+}
+
+enum KnowledgeIndexStatus {
+  PENDING
+  INDEXED
+  FAILED
+}
+
+enum AssistantMessageRole {
+  USER
+  ASSISTANT
+}
+
+/// A policy/handbook file uploaded for the assistant to answer from.
+model KnowledgeDocument {
+  id                String               @id @default(uuid()) @db.Uuid
+  organizationId    String               @db.Uuid
+  title             String
+  fileId            String               @db.Uuid
+  /// Empty = visible to every role in the organization.
+  audienceRoleCodes String[]             @default([])
+  status            KnowledgeIndexStatus @default(PENDING)
+  lastError         String?
+  indexedAt         DateTime?
+  uploadedById      String               @db.Uuid
+  archivedAt        DateTime?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  file         File         @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  uploadedBy   User         @relation("KnowledgeDocumentUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, archivedAt, createdAt])
+  @@index([status])
+}
+
+/// One indexed source (a notice, a knowledge document or a product-help page).
+/// organizationId is null only for global product help.
+model KnowledgeSource {
+  id                 String              @id @default(uuid()) @db.Uuid
+  organizationId     String?             @db.Uuid
+  sourceType         KnowledgeSourceType
+  sourceId           String
+  title              String
+  /// Permission the reader must hold (null = any assistant user).
+  requiredPermission String?
+  /// Empty = every role; otherwise the reader's active role code must be listed.
+  audienceRoleCodes  String[]            @default([])
+  contentHash        String
+  sourceUpdatedAt    DateTime
+  indexedAt          DateTime            @default(now())
+
+  organization Organization?    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  chunks       KnowledgeChunk[]
+
+  @@unique([sourceType, sourceId])
+  @@index([organizationId, sourceType])
+}
+
+model KnowledgeChunk {
+  id         String                      @id @default(uuid()) @db.Uuid
+  sourceId   String                      @db.Uuid
+  chunkIndex Int
+  content    String
+  embedding  Unsupported("vector(1024)")
+
+  source KnowledgeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, chunkIndex])
+}
+
+model AssistantConversation {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  userId         String    @db.Uuid
+  /// The role the conversation was started under. A role switch needs a new conversation.
+  activeRoleId   String    @db.Uuid
+  title          String
+  archivedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  activeRole   Role               @relation(fields: [activeRoleId], references: [id], onDelete: Restrict)
+  messages     AssistantMessage[]
+
+  @@index([organizationId, userId, archivedAt, updatedAt])
+}
+
+model AssistantMessage {
+  id              String               @id @default(uuid()) @db.Uuid
+  organizationId  String               @db.Uuid
+  conversationId  String               @db.Uuid
+  role            AssistantMessageRole
+  /// Claude content blocks for this turn, replayed unchanged on the next request.
+  content         Json
+  /// Plain text shown in the UI.
+  displayText     String
+  sources         Json?
+  inputTokens     Int                  @default(0)
+  outputTokens    Int                  @default(0)
+  cacheReadTokens Int                  @default(0)
+  createdAt       DateTime             @default(now())
+
+  conversation AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, conversationId, createdAt])
 }

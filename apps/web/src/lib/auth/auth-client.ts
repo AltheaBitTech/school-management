@@ -10,6 +10,7 @@ export interface AuthUser {
   permissions?: string[];
   features?: {
     attendanceEnabled: boolean;
+    assistantEnabled?: boolean;
   };
   organization?: {
     id: string;

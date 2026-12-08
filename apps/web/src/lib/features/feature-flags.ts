@@ -1,5 +1,7 @@
 export interface FeatureFlagsSnapshot {
   attendanceEnabled: boolean;
+  /** Server-controlled (FEATURE_ASSISTANT_ENABLED). Absent from older sessions, so it defaults to off. */
+  assistantEnabled?: boolean;
 }
 
 const DEFAULT_FLAGS: FeatureFlagsSnapshot = {
@@ -44,6 +46,10 @@ export function getFeatureFlags(): FeatureFlagsSnapshot {
 
 export function isAttendanceEnabled(): boolean {
   return getFeatureFlags().attendanceEnabled;
+}
+
+export function isAssistantEnabled(): boolean {
+  return getFeatureFlags().assistantEnabled === true;
 }
 
 export function resetFeatureFlagsCacheForTests(): void {

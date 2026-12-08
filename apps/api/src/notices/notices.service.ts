@@ -714,6 +714,37 @@ export class NoticesService {
     });
   }
 
+  /**
+   * Of the given notice IDs, returns those the actor may read as published notices.
+   * Used by the AI assistant to re-check retrieval hits against audience rules.
+   */
+  async filterVisiblePublishedNoticeIds(
+    organizationId: string,
+    actor: AuthenticatedUser,
+    noticeIds: string[],
+    canPublish: boolean,
+  ): Promise<Set<string>> {
+    if (noticeIds.length === 0) {
+      return new Set();
+    }
+
+    const audienceWhere = canPublish
+      ? {}
+      : this.buildPublishedAudienceWhere(await this.getAudienceContext(organizationId, actor.userId));
+
+    const rows = await this.prisma.notice.findMany({
+      where: {
+        id: { in: noticeIds },
+        organizationId,
+        status: NoticeStatus.PUBLISHED,
+        ...audienceWhere,
+      },
+      select: { id: true },
+    });
+
+    return new Set(rows.map((row) => row.id));
+  }
+
   async publishDueScheduledNotices(): Promise<{ published: number; checkedAt: string }> {
     const now = new Date();
     const due = await this.prisma.notice.findMany({

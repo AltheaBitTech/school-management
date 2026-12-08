@@ -1,4 +1,5 @@
 import { getApiV1BaseUrl } from './config';
+import { createSseParser, SseMessage } from './sse';
 import { touchSessionActivity } from '@/lib/auth/session-idle';
 import { clearAccessToken, getAccessToken, setAccessToken } from '@/lib/auth/session';
 
@@ -120,6 +121,68 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
 
   return payload as T;
+}
+
+export interface ApiStreamOptions {
+  signal?: AbortSignal;
+  /** @internal Set after a refresh retry. */
+  _retriedAfterRefresh?: boolean;
+}
+
+/**
+ * POSTs JSON to an authenticated endpoint that answers with text/event-stream and calls
+ * onMessage for each event. Shares token handling with apiRequest: one refresh-and-retry
+ * on 401, then the session-loss redirect. Non-2xx responses throw ApiError before any
+ * event is delivered.
+ */
+export async function apiStream(
+  path: string,
+  body: unknown,
+  onMessage: (message: SseMessage) => void,
+  options: ApiStreamOptions = {},
+): Promise<void> {
+  const url = `${getApiV1BaseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
+  const accessToken = getAccessToken();
+
+  const response = await fetch(url, {
+    method: 'POST',
+    credentials: 'include',
+    signal: options.signal,
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (response.status === 401 && !options._retriedAfterRefresh) {
+    if (await tryRefreshAccessToken()) {
+      return apiStream(path, body, onMessage, { ...options, _retriedAfterRefresh: true });
+    }
+    redirectToLoginAfterSessionLoss();
+  }
+
+  if (!response.ok || !response.body) {
+    const payload: unknown = await response.json().catch(() => null);
+    throw createApiError(
+      payload as ApiErrorPayload | null,
+      response.status,
+      `Request failed with status ${response.status}`,
+    );
+  }
+
+  touchSessionActivity();
+  const parser = createSseParser(onMessage);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parser.push(decoder.decode(value, { stream: true }));
+  }
+  parser.push(decoder.decode());
+  parser.flush();
 }
 
 export const apiClient = {

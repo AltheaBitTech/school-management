@@ -42,6 +42,7 @@ import { CalendarModule } from './calendar/calendar.module';
 import { StaffSelfModule } from './staff-self/staff-self.module';
 import { StudentSelfModule } from './student-self/student-self.module';
 import { CronModule } from './cron/cron.module';
+import { AssistantModule } from './assistant/assistant.module';
 import { FeaturesModule } from './common/features/features.module';
 import { OperationalRequestsModule } from './operational-requests/operational-requests.module';
 import { ParentSelfModule } from './parent-self/parent-self.module';
@@ -93,6 +94,7 @@ import { PlatformModule } from './platform/platform.module';
     VisitorsReportsModule,
     AuditModule,
     CronModule,
+    AssistantModule,
     OperationalRequestsModule,
     ParentSelfModule,
     TransportModule,

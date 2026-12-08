@@ -715,3 +715,10 @@ Avoid paying for infrastructure before the workload justifies it.
 8. Backups must be restorable.
 9. Keep deployment simple.
 10. Complexity should be earned by real product needs.
+
+## AI assistant deployment notes
+
+- Postgres must provide the `vector` extension (Supabase: built in; Docker: `pgvector/pgvector:pg16`; Homebrew: `brew install pgvector`) before `prisma migrate deploy` runs migration `20261208120000_ai_assistant`.
+- `FEATURE_ASSISTANT_ENABLED=true` requires `ANTHROPIC_API_KEY` and `VOYAGE_API_KEY` (validated at startup).
+- `apps/api/vercel.json` sets `maxDuration: 120` on `api/index.ts` for streamed replies. Schedule `GET /api/v1/cron/assistant-reindex` with the cron secret.
+- Text of published notices and knowledge PDFs is sent to Voyage AI for embedding; review Voyage's data-retention terms before enabling in production. Operational records are never embedded. See [19-AI-ASSISTANT.md](19-AI-ASSISTANT.md).

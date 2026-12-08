@@ -49,6 +49,7 @@ const PERMISSION_GROUP_DEFINITIONS: PermissionGroupDefinition[] = [
   { key: 'fees', label: 'Fees', matches: startsWithAny('fee.') },
   { key: 'documents', label: 'Documents & files', matches: startsWithAny('document.', 'file.') },
   { key: 'approvals', label: 'Approvals', matches: startsWithAny('approval.') },
+  { key: 'assistant', label: 'AI assistant', matches: startsWithAny('assistant.') },
   {
     key: 'administration',
     label: 'Administration',
