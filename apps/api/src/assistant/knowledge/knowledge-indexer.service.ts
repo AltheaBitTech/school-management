@@ -1,7 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { KnowledgeIndexStatus, KnowledgeSourceType, NoticeStatus } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
-import { PDFParse } from 'pdf-parse';
 import { FilesService } from '../../files/files.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ASSISTANT_ERROR_CODES, ASSISTANT_LIMITS } from '../constants/assistant.constants';
@@ -297,6 +296,10 @@ export class KnowledgeIndexerService {
       );
     }
 
+    // Loaded lazily: pdf-parse pulls in pdfjs and a native canvas binary at import time.
+    // A top-level import would crash the whole API at boot on hosts where that fails
+    // (e.g. a serverless bundle), taking login and every other route down with it.
+    const { PDFParse } = await import('pdf-parse');
     const parser = new PDFParse({ data: new Uint8Array(buffer) });
     try {
       const result = await parser.getText();
