@@ -22,6 +22,10 @@ export class VoyageEmbeddingProvider implements EmbeddingProvider {
 
   constructor(private readonly configService: ConfigService) {}
 
+  get modelId(): string {
+    return `voyage:${this.configService.get<AssistantConfig>(ASSISTANT_CONFIG_KEY)?.voyageModel ?? 'unknown'}`;
+  }
+
   async embed(inputs: string[], inputType: EmbeddingInputType): Promise<number[][]> {
     if (inputs.length === 0) {
       return [];

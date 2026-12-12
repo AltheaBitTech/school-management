@@ -40,10 +40,11 @@ export function toVectorLiteral(vector: number[]): string {
   return `[${vector.join(',')}]`;
 }
 
-function hashSource(input: KnowledgeSourceInput): string {
+function hashSource(input: KnowledgeSourceInput, embeddingModelId: string): string {
   return createHash('sha256')
     .update(
       JSON.stringify([
+        embeddingModelId,
         input.title,
         input.content,
         input.requiredPermission,
@@ -69,7 +70,7 @@ export class KnowledgeIndexerService {
   ) {}
 
   async indexSource(input: KnowledgeSourceInput): Promise<IndexOutcome> {
-    const contentHash = hashSource(input);
+    const contentHash = hashSource(input, this.embeddings.modelId);
     const existing = await this.prisma.knowledgeSource.findUnique({
       where: { sourceType_sourceId: { sourceType: input.sourceType, sourceId: input.sourceId } },
       select: { id: true, contentHash: true },

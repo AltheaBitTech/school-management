@@ -15,9 +15,15 @@ import { resolveTerminology } from '../../common/terminology/terminology';
 import { ASSISTANT_CONFIG_KEY, AssistantConfig } from '../../config/assistant.configuration';
 import { PermissionsService } from '../../permissions/permissions.service';
 import { PrismaService } from '../../prisma/prisma.service';
-import { ANTHROPIC_CLIENT } from '../claude/claude-client.provider';
 import { ASSISTANT_ERROR_CODES, ASSISTANT_LIMITS } from '../constants/assistant.constants';
 import { AssistantSourceRef } from '../knowledge/knowledge-retrieval.service';
+import {
+  ASSISTANT_LLM_PROVIDER,
+  AssistantLlmProvider,
+  LlmRoundResult,
+  LlmToolUse,
+  LlmUnavailableError,
+} from '../llm/llm-provider';
 import { AssistantToolContext, ToolInputError, ToolPermissionError } from '../tools/assistant-tool.types';
 import { AssistantToolsService } from '../tools/assistant-tools.service';
 import { AssistantStreamEvent } from './assistant-stream-events';
@@ -28,7 +34,6 @@ type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
 type ToolResultParam = Anthropic.Beta.BetaToolResultBlockParam;
 
 const REFUSAL_TEXT = "Sorry, I can't help with that request.";
-const SERVER_SIDE_FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 export interface PreparedTurn {
   conversation: AssistantConversation;
@@ -40,9 +45,10 @@ export interface PreparedTurn {
 }
 
 /**
- * Runs one chat turn: a manual tool loop on the Claude Messages API (streaming), with
- * tools filtered by the user's active-role permissions. The loop is ours (not the SDK
- * tool runner) so every call is permission-checked, logged and capped.
+ * Runs one chat turn: a manual tool loop over the configured model provider (Claude in
+ * production, optionally local Ollama for development), with tools filtered by the
+ * user's active-role permissions. The loop is ours so every call is permission-checked,
+ * logged and capped.
  */
 @Injectable()
 export class AssistantChatService {
@@ -53,7 +59,7 @@ export class AssistantChatService {
     private readonly permissionsService: PermissionsService,
     private readonly tools: AssistantToolsService,
     private readonly configService: ConfigService,
-    @Inject(ANTHROPIC_CLIENT) private readonly client: Anthropic,
+    @Inject(ASSISTANT_LLM_PROVIDER) private readonly llm: AssistantLlmProvider,
   ) {}
 
   /**
@@ -140,13 +146,10 @@ export class AssistantChatService {
 
   async *streamTurn(turn: PreparedTurn, signal?: AbortSignal): AsyncGenerator<AssistantStreamEvent> {
     const config = this.getConfig();
-    const tools = this.tools.getToolsFor(turn.toolContext.permissions);
-    const toolParams: Anthropic.Beta.BetaTool[] = tools.map((tool) => ({
+    const tools = this.tools.getToolsFor(turn.toolContext.permissions).map((tool) => ({
       name: tool.name,
       description: tool.description,
-      input_schema: tool.inputSchema,
-      // Streamed tool inputs arrive unbuffered; every input is re-validated by parseInput().
-      eager_input_streaming: true,
+      inputSchema: tool.inputSchema,
     }));
 
     const userMessage: MessageParam = { role: 'user', content: [{ type: 'text', text: turn.userText }] };
@@ -158,50 +161,38 @@ export class AssistantChatService {
     try {
       for (let round = 0; ; round++) {
         const forceAnswer = round >= config.maxToolIterations;
-        const stream = this.client.beta.messages.stream(
+        let result: LlmRoundResult | undefined;
+        for await (const event of this.llm.streamRound(
           {
-            model: config.model,
-            max_tokens: ASSISTANT_LIMITS.maxOutputTokens,
-            thinking: { type: 'adaptive' },
-            output_config: { effort: config.effort },
-            betas: [SERVER_SIDE_FALLBACK_BETA],
-            fallbacks: 'default',
-            cache_control: { type: 'ephemeral' },
-            system: [
-              { type: 'text', text: ASSISTANT_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
-              { type: 'text', text: turn.userContext },
-            ],
-            tools: toolParams,
-            ...(forceAnswer ? { tool_choice: { type: 'none' as const } } : {}),
+            system: ASSISTANT_SYSTEM_PROMPT,
+            userContext: turn.userContext,
+            tools,
+            forceAnswer,
             messages: [...turn.history, userMessage, ...turnMessages],
           },
-          { signal },
-        );
-
-        for await (const event of stream) {
-          if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
-            const label = this.tools.findTool(event.content_block.name)?.statusLabel;
+          signal,
+        )) {
+          if (event.type === 'tool_use_start') {
+            const label = this.tools.findTool(event.name)?.statusLabel;
             if (label) yield { type: 'tool_status', label };
-          } else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-            yield { type: 'text_delta', text: event.delta.text };
+          } else if (event.type === 'text_delta') {
+            yield { type: 'text_delta', text: event.text };
+          } else {
+            result = event.result;
           }
         }
+        if (!result) {
+          throw new LlmUnavailableError('The model stream ended without a final message');
+        }
 
-        const message = await stream.finalMessage();
-        usage.input += message.usage.input_tokens ?? 0;
-        usage.output += message.usage.output_tokens ?? 0;
-        usage.cacheRead += message.usage.cache_read_input_tokens ?? 0;
-        turnMessages.push({ role: 'assistant', content: message.content as unknown as ContentBlockParam[] });
-        displayText += message.content
-          .filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === 'text')
-          .map((block) => block.text)
-          .join('');
+        usage.input += result.usage.input;
+        usage.output += result.usage.output;
+        usage.cacheRead += result.usage.cacheRead;
+        turnMessages.push({ role: 'assistant', content: result.content });
+        displayText += result.text;
+        const toolUses = result.toolUses;
 
-        const toolUses = message.content.filter(
-          (block): block is Anthropic.Beta.BetaToolUseBlock => block.type === 'tool_use',
-        );
-
-        if (message.stop_reason === 'refusal') {
+        if (result.stopReason === 'refusal') {
           if (!displayText.trim()) {
             displayText = REFUSAL_TEXT;
             yield { type: 'text_delta', text: REFUSAL_TEXT };
@@ -210,7 +201,7 @@ export class AssistantChatService {
           break;
         }
 
-        if (message.stop_reason === 'tool_use' && toolUses.length > 0 && !forceAnswer) {
+        if (result.stopReason === 'tool_use' && toolUses.length > 0 && !forceAnswer) {
           const results = await Promise.all(
             toolUses.map((block) => this.runTool(block, turn.toolContext, sources)),
           );
@@ -247,7 +238,7 @@ export class AssistantChatService {
   }
 
   private async runTool(
-    block: Anthropic.Beta.BetaToolUseBlock,
+    block: LlmToolUse,
     context: AssistantToolContext,
     sources: AssistantSourceRef[],
   ): Promise<ToolResultParam> {
@@ -286,7 +277,7 @@ export class AssistantChatService {
 
   private closeDanglingToolUses(
     turnMessages: MessageParam[],
-    toolUses: Anthropic.Beta.BetaToolUseBlock[],
+    toolUses: LlmToolUse[],
     reason: string,
   ): void {
     if (toolUses.length === 0) return;
@@ -354,6 +345,8 @@ export class AssistantChatService {
     }
     if (error instanceof Anthropic.APIError) {
       this.logger.warn(`Claude API error ${error.status}: ${error.message}`);
+    } else if (error instanceof LlmUnavailableError) {
+      this.logger.warn(`Assistant model unavailable: ${error.message}`);
     } else {
       this.logger.error(`Assistant turn failed: ${(error as Error)?.message}`, (error as Error)?.stack);
     }

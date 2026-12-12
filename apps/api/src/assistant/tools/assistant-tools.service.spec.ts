@@ -30,6 +30,7 @@ function build(overrides: { attendanceEnabled?: boolean } = {}) {
     notices: { list: jest.fn().mockResolvedValue({ data: [] }) },
     visitors: { list: jest.fn().mockResolvedValue({ data: [] }) },
     featureFlags: { isAttendanceEnabled: () => overrides.attendanceEnabled ?? true },
+    events: { list: jest.fn().mockResolvedValue({ data: [] }) },
   };
   const service = new AssistantToolsService(
     deps.retrieval as never,
@@ -41,6 +42,7 @@ function build(overrides: { attendanceEnabled?: boolean } = {}) {
     deps.notices as never,
     deps.visitors as never,
     deps.featureFlags as never,
+    deps.events as never,
   );
   return { service, deps };
 }

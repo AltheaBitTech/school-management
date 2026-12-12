@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { ComplaintStatus, LeaveRequestStatus, VisitorStatus } from '@prisma/client';
+import { ComplaintStatus, EventStatus, EventType, LeaveRequestStatus, VisitorStatus } from '@prisma/client';
 import { FeatureFlagsService } from '../../common/features/feature-flags.service';
 import { ComplaintsService } from '../../complaints/complaints.service';
+import { ListEventsQueryDto } from '../../events/dto/list-events-query.dto';
+import { EventsService } from '../../events/events.service';
 import { ListComplaintsQueryDto } from '../../complaints/dto/list-complaints-query.dto';
 import { ListLeaveRequestsQueryDto } from '../../leave/dto/leave-request.dto';
 import { LeaveRequestsService } from '../../leave/leave-requests.service';
@@ -20,6 +22,7 @@ import {
   AssistantToolContext,
   AssistantToolDefinition,
   AssistantToolResult,
+  ToolInputError,
   ToolPermissionError,
 } from './assistant-tool.types';
 import { asObject, PAGE_PROPERTY, readDate, readEnum, readPage, readString } from './tool-input.util';
@@ -59,6 +62,7 @@ export class AssistantToolsService {
     private readonly notices: NoticesService,
     private readonly visitors: VisitorsService,
     private readonly featureFlags: FeatureFlagsService,
+    private readonly events: EventsService,
   ) {
     this.tools = this.buildTools().sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -339,7 +343,66 @@ export class AssistantToolsService {
       },
     };
 
+    const eventsTool: AssistantToolDefinition<{
+      fromDate?: string;
+      toDate?: string;
+      status?: EventStatus;
+      type?: EventType;
+      page: number;
+    }> = {
+      name: 'list_events',
+      description:
+        "List the institution's events (functions, workshops, competitions, meetings, etc.) with their dates, times, venue and status. " +
+        'Defaults to today through the next 30 days. Call this for questions like what is happening today, this week, or when an event is.',
+      statusLabel: 'Checking events',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          fromDate: { type: 'string', description: 'First day, YYYY-MM-DD. Defaults to today.' },
+          toDate: {
+            type: 'string',
+            description: 'Last day (inclusive), YYYY-MM-DD. Defaults to 30 days after fromDate. For "today" use the same day as fromDate.',
+          },
+          status: { type: 'string', enum: Object.values(EventStatus) },
+          type: { type: 'string', enum: Object.values(EventType) },
+          page: PAGE_PROPERTY,
+        },
+        additionalProperties: false,
+      },
+      requiredPermissions: ['event.view'],
+      parseInput: (raw) => {
+        const input = asObject(raw ?? {}, ['fromDate', 'toDate', 'status', 'type', 'page']);
+        const fromDate = readDate(input, 'fromDate');
+        const toDate = readDate(input, 'toDate');
+        if (fromDate && toDate && toDate < fromDate) {
+          throw new ToolInputError('toDate must be on or after fromDate');
+        }
+        return {
+          fromDate,
+          toDate,
+          status: readEnum(input, 'status', Object.values(EventStatus)),
+          type: readEnum(input, 'type', Object.values(EventType)),
+          page: readPage(input),
+        };
+      },
+      run: async (context, input) => {
+        const fromDay = input.fromDate ?? new Date().toISOString().slice(0, 10);
+        const toDay = input.toDate ?? addDays(fromDay, 30);
+        const query = Object.assign(new ListEventsQueryDto(), {
+          page: input.page,
+          pageSize: ASSISTANT_LIMITS.toolPageSize,
+          // Whole days: from the start of fromDay up to the start of the day after toDay.
+          fromDate: `${fromDay}T00:00:00.000Z`,
+          toDate: `${addDays(toDay, 1)}T00:00:00.000Z`,
+          ...(input.status ? { status: input.status } : {}),
+          ...(input.type ? { type: input.type } : {}),
+        });
+        return { content: toModelJson(await this.events.list(context.user.organizationId, query)) };
+      },
+    };
+
     return [
+      eventsTool,
       searchKnowledge,
       myLeaveBalances,
       myLeaveRequests,
@@ -353,4 +416,10 @@ export class AssistantToolsService {
       visitorsTool,
     ];
   }
+}
+
+function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }

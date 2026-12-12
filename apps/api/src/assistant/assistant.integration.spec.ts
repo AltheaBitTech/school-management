@@ -22,6 +22,7 @@ const describeIfDatabase = process.env.RUN_DB_TESTS === 'true' ? describe : desc
 
 /** Deterministic bag-of-words vectors: texts sharing words are close. No network. */
 class FakeEmbeddingProvider implements EmbeddingProvider {
+  readonly modelId = 'fake:bag-of-words';
   async embed(inputs: string[]): Promise<number[][]> {
     return inputs.map((text) => {
       const vector = new Array<number>(EMBEDDING_DIMENSIONS).fill(0);

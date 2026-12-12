@@ -5,6 +5,7 @@ import { AssistantMessageRole, InstitutionType } from '@prisma/client';
 import { AuthenticatedUser } from '../../auth/types/authenticated-user.types';
 import { ASSISTANT_CONFIG_KEY, AssistantConfig } from '../../config/assistant.configuration';
 import { ASSISTANT_ERROR_CODES } from '../constants/assistant.constants';
+import { AnthropicLlmProvider } from '../llm/anthropic-llm.provider';
 import { AssistantStreamEvent } from './assistant-stream-events';
 import { AssistantChatService, toConversationTitle } from './assistant-chat.service';
 
@@ -23,6 +24,11 @@ const config: AssistantConfig = {
   effort: 'medium',
   maxToolIterations: 2,
   voyageModel: 'voyage-3.5',
+  llmProvider: 'anthropic',
+  embeddingProvider: 'voyage',
+  ollamaBaseUrl: 'http://localhost:11434',
+  ollamaChatModel: 'qwen3:8b',
+  ollamaEmbeddingModel: 'mxbai-embed-large',
 };
 
 type FakeMessage = {
@@ -124,7 +130,8 @@ function build(responses: FakeMessage[]) {
     permissionsService as never,
     toolsService as never,
     configService,
-    client as unknown as Anthropic,
+    // The loop is exercised through the real Claude provider over a mocked SDK client.
+    new AnthropicLlmProvider(configService, client as unknown as Anthropic),
   );
 
   return { service, prisma, tx, toolsService, permissionsService, streamCalls, client };

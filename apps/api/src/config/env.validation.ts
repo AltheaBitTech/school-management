@@ -33,6 +33,11 @@ export function validateEnvironment(config: Record<string, unknown>): Record<str
     ASSISTANT_MODEL: config.ASSISTANT_MODEL,
     ASSISTANT_EFFORT: config.ASSISTANT_EFFORT,
     ASSISTANT_MAX_TOOL_ITERATIONS: config.ASSISTANT_MAX_TOOL_ITERATIONS,
+    ASSISTANT_LLM_PROVIDER: config.ASSISTANT_LLM_PROVIDER,
+    ASSISTANT_EMBEDDING_PROVIDER: config.ASSISTANT_EMBEDDING_PROVIDER,
+    OLLAMA_BASE_URL: config.OLLAMA_BASE_URL,
+    OLLAMA_CHAT_MODEL: config.OLLAMA_CHAT_MODEL,
+    OLLAMA_EMBEDDING_MODEL: config.OLLAMA_EMBEDDING_MODEL,
   };
 
   const validated = plainToInstance(EnvironmentVariables, normalized, {

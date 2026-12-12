@@ -114,6 +114,7 @@ Schedule `GET /api/v1/cron/assistant-reindex` (with `Authorization: Bearer $CRON
 | `get_my_fees` | `student.self.fee.view` |
 | `list_my_children` | `parent.portal.view` |
 | `list_visitors` | `visitor.view` |
+| `list_events` | `event.view` (today through the next 30 days by default) |
 
 Parents currently have no fee permission, so the assistant offers them no fee tool.
 
@@ -133,6 +134,14 @@ To add a tool:
 | `ASSISTANT_EFFORT` | `medium` | `low`–`max` |
 | `ASSISTANT_MAX_TOOL_ITERATIONS` | `6` | 1–12 |
 
+| `ASSISTANT_LLM_PROVIDER` | `anthropic` | `anthropic` or `ollama` (local testing only) |
+| `ASSISTANT_EMBEDDING_PROVIDER` | `voyage` | `voyage` or `ollama` (local testing only) |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | |
+| `OLLAMA_CHAT_MODEL` | `qwen3:8b` | Must support tool calling |
+| `OLLAMA_EMBEDDING_MODEL` | `mxbai-embed-large` | Must output 1024 dimensions |
+
+The Anthropic key is only required when the chat provider is `anthropic`, and the Voyage key only when the embedding provider is `voyage`.
+
 **Database**: the `vector` extension is required.
 
 - Docker: `pgvector/pgvector:pg16`.
@@ -146,3 +155,32 @@ To add a tool:
 - **Unit**: tool filtering and permission re-check, input validation, sanitizer, chunker, SSE format, and the chat loop with a mocked Claude client (tool round trip, cap, refusal, API errors, role binding).
 - **Integration** (`RUN_DB_TESTS=true`, needs pgvector): `src/assistant/assistant.integration.spec.ts` covers tenant isolation of chunks and conversations, notice audience re-check, document audience and archive, and permission-gated product help. It uses deterministic fake embeddings, with no network calls.
 - **Web**: SSE parser, `apiStream` refresh and retry, and launcher visibility and drawer states.
+
+## Local testing with Ollama
+
+To try the assistant locally without API keys, both the chat model and the embeddings can run on [Ollama](https://ollama.com). This is for development only: a deployed API cannot reach a model on your machine, and small local models choose tools and follow source instructions less reliably than Claude.
+
+1. Install Ollama, then pull the two models:
+   ```bash
+   ollama pull qwen3:8b
+   ollama pull mxbai-embed-large
+   ```
+2. In `apps/api/.env`:
+   ```
+   FEATURE_ASSISTANT_ENABLED=true
+   ASSISTANT_LLM_PROVIDER=ollama
+   ASSISTANT_EMBEDDING_PROVIDER=ollama
+   ```
+3. Start the API and run the reindex once:
+   ```bash
+   curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3001/api/v1/cron/assistant-reindex
+   ```
+
+How it works:
+
+- `AssistantChatService` talks to an `AssistantLlmProvider` (`src/assistant/llm/`): `AnthropicLlmProvider` in production, `OllamaLlmProvider` for local runs (`POST /api/chat`, streamed NDJSON, context set to 16k tokens).
+- History is stored in the Claude content-block format either way. The Ollama provider converts it on each call: thinking blocks are dropped, and tool calls get generated ids. A conversation can move between providers.
+- Ollama has no `tool_choice`, so on the capped final round no tools are offered.
+- The embedding model id is part of each source's content hash. After switching embedding providers, the next reindex re-embeds every source, so vectors from different models are never compared. Search results are poor until that reindex has run.
+- If Ollama is down or the model is missing, the chat shows the normal "could not answer" error and the API log names the cause.
+
