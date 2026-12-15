@@ -119,6 +119,11 @@ export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
               <Chip variant="outlined" label={`Marked days ${summary.total}`} />
             </Stack>
           ) : null}
+          {!isLoading && history ? (
+            <Typography variant="caption" color="text.secondary">
+              The list shows days that were marked. Unmarked days in {history.from} to {history.to} are not listed.
+            </Typography>
+          ) : null}
 
           {!isLoading && history && history.records.length === 0 ? (
             <Typography variant="body2" color="text.secondary">
@@ -156,7 +161,11 @@ export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
           ) : null}
 
           <Stack direction="row">
-            <Button component={Link} href="/attendance/students" variant="outlined">
+            <Button
+              component={Link}
+              href={`/attendance/students?date=${encodeURIComponent(from || history?.from || '')}`}
+              variant="outlined"
+            >
               Open student attendance
             </Button>
           </Stack>

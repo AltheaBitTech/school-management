@@ -132,6 +132,14 @@ export class StudentAttendanceService {
       });
     }
 
+    const weekday = new Date(`${dto.attendanceDate}T00:00:00Z`).getUTCDay();
+    if (weekday === 0) {
+      throw new BadRequestException({
+        code: STUDENT_ATTENDANCE_ERROR_CODES.NON_WORKING_DAY,
+        message: 'Attendance cannot be marked on Sunday',
+      });
+    }
+
     const { section, role } = await this.assertCanAccessSection(actor, sectionId, attendanceDate, today);
 
     const studentIds = [...new Set(dto.entries.map((entry) => entry.studentId))];

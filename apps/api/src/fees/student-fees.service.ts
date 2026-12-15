@@ -36,9 +36,11 @@ import {
   toFeeDecimal,
 } from './utils/fee-amount.util';
 import {
+  assertPaymentDateNotInFuture,
   formatFeeDate,
   parseFeeDate,
   parseOptionalFeeDate,
+  todayInTimezone,
 } from './utils/fee-date.util';
 
 type StudentFeeWithRelations = StudentFee & {
@@ -148,6 +150,35 @@ export class StudentFeesService {
     });
 
     return studentFee;
+  }
+
+  async listAssignableStudents(organizationId: string, query: PaginationQueryDto) {
+    const where: Prisma.StudentWhereInput = {
+      organizationId,
+      status: StudentStatus.ACTIVE,
+    };
+
+    const [items, total] = await Promise.all([
+      this.prisma.student.findMany({
+        where,
+        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+        select: {
+          id: true,
+          studentCode: true,
+          firstName: true,
+          lastName: true,
+          displayName: true,
+        },
+      }),
+      this.prisma.student.count({ where }),
+    ]);
+
+    return {
+      data: items,
+      meta: buildPaginationMeta(query.page, query.pageSize, total),
+    };
   }
 
   async list(organizationId: string, query: ListStudentFeesQueryDto) {
@@ -278,6 +309,14 @@ export class StudentFeesService {
   ) {
     const paymentAmount = toFeeDecimal(dto.amount);
     const paymentDate = parseFeeDate(dto.paymentDate, 'Payment date');
+    const settings = await this.prisma.organizationSettings.findUnique({
+      where: { organizationId: actor.organizationId },
+      select: { timezone: true },
+    });
+    assertPaymentDateNotInFuture(
+      formatFeeDate(paymentDate),
+      todayInTimezone(settings?.timezone ?? 'UTC'),
+    );
 
     return this.prisma.$transaction(async (tx) => {
       const lockedRows = await tx.$queryRaw<Array<{ id: string }>>`

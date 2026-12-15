@@ -281,6 +281,26 @@ describeIfDatabase('Fees integration', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  it('does not return another organization students from the fee picker', async () => {
+    const studentB = await prisma.student.create({
+      data: {
+        organizationId: orgBId,
+        studentCode: `fees-student-b-${Date.now()}`,
+        firstName: 'Other',
+        lastName: 'StudentB',
+        status: StudentStatus.ACTIVE,
+      },
+    });
+
+    const result = await studentFeesService.listAssignableStudents(orgAId, {
+      page: 1,
+      pageSize: 100,
+    });
+
+    expect(result.data.map((student) => student.id)).toContain(studentAId);
+    expect(result.data.map((student) => student.id)).not.toContain(studentB.id);
+  });
+
   it('enforces fee permissions on the backend', async () => {
     const request = {
       user: {

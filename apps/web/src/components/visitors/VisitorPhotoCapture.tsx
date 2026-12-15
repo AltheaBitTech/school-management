@@ -21,9 +21,10 @@ import { MAX_UPLOAD_LABEL, uploadFile } from '@/lib/files/files-client';
 interface VisitorPhotoCaptureProps {
   photoFileId?: string;
   onChange: (photoFileId?: string) => void;
+  onStatusChange?: (status: { isUploading: boolean; hasError: boolean }) => void;
 }
 
-export function VisitorPhotoCapture({ photoFileId, onChange }: VisitorPhotoCaptureProps) {
+export function VisitorPhotoCapture({ photoFileId, onChange, onStatusChange }: VisitorPhotoCaptureProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [localPreview, setLocalPreview] = useState<string | null>(null);
@@ -32,6 +33,10 @@ export function VisitorPhotoCapture({ photoFileId, onChange }: VisitorPhotoCaptu
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const uploadingRef = useRef(false);
+
+  useEffect(() => {
+    onStatusChange?.({ isUploading, hasError: Boolean(uploadError) });
+  }, [isUploading, uploadError, onStatusChange]);
 
   useEffect(() => {
     return () => {

@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FormEvent, Suspense, useState } from 'react';
 import { AuthPageCard } from '@/components/auth/AuthPageCard';
+import { PasswordField } from '@/components/ui/PasswordField';
 import { resetPassword } from '@/lib/auth/auth-client';
 import { validateConfirmPassword, validatePassword } from '@/lib/forms/validators';
 
@@ -118,26 +119,24 @@ function ResetPasswordForm({ isInvite }: { isInvite: boolean }) {
       <Stack spacing={2}>
         {isInvite ? <InviteRecoveryHelp /> : null}
 
-        <TextField
+        <PasswordField
           label="New password"
           name="password"
-          type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           helperText="Minimum 8 characters"
           required
           fullWidth
-                  />
-        <TextField
+        />
+        <PasswordField
           label="Confirm password"
           name="confirmPassword"
-          type="password"
           value={confirmPassword}
           onChange={(event) => setConfirmPassword(event.target.value)}
           helperText="Re-enter your new password"
           required
           fullWidth
-                  />
+        />
 
         {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
 

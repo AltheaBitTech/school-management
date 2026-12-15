@@ -184,7 +184,13 @@ export class NoticesService {
     const [items, total] = await Promise.all([
       this.prisma.notice.findMany({
         where,
-        include: noticeInclude,
+        include: {
+          ...noticeInclude,
+          reads: {
+            where: { userId: actor.userId },
+            take: 1,
+          },
+        },
         orderBy: [{ createdAt: 'desc' }],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,

@@ -39,6 +39,8 @@ export default function CreateStaffPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const selectedRole = roles.find((role) => role.id === roleId);
+  const isParentRole = selectedRole?.code === 'PARENT';
   const [emailError, setEmailError] = useState<string | null>(null);
   const [mobileError, setMobileError] = useState<string | null>(null);
   const [firstNameError, setFirstNameError] = useState<string | null>(null);
@@ -128,11 +130,15 @@ export default function CreateStaffPage() {
       >
         <FormSection title="Profile" description="Identity and contact details used for invites." maxWidth="100%">
           <TextField
-            label="Employee code"
+            label={isParentRole ? 'Parent code' : 'Employee code'}
             value={employeeCode}
             onChange={(event) => setEmployeeCode(event.target.value)}
             required
-            helperText="Suggested next number in sequence (you can edit). Lowercase letters, numbers, or hyphens."
+            helperText={
+              isParentRole
+                ? 'A unique code for this parent record. It is not an employee number. A suggestion is filled in and you can edit it.'
+                : 'Suggested next number in sequence (you can edit). Lowercase letters, numbers, or hyphens.'
+            }
             fullWidth
           />
           <TextField

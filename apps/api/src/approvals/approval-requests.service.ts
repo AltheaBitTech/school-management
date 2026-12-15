@@ -196,6 +196,25 @@ export class ApprovalRequestsService {
       }
     }
 
+    const submitter = await this.prisma.user.findFirst({
+      where: { id: request.submittedById, organizationId: request.organizationId },
+      select: {
+        email: true,
+        staffProfile: {
+          select: {
+            firstName: true,
+            lastName: true,
+            displayName: true,
+            designation: true,
+          },
+        },
+      },
+    });
+    const staff = submitter?.staffProfile;
+    const submittedByName = staff
+      ? staff.displayName?.trim() || `${staff.firstName} ${staff.lastName}`.trim()
+      : submitter?.email ?? null;
+
     return {
       id: request.id,
       workflowId: request.workflowId,
@@ -204,6 +223,8 @@ export class ApprovalRequestsService {
       status: request.status,
       currentLevel: request.currentLevel,
       submittedById: request.submittedById,
+      submittedByName,
+      submittedByDesignation: staff?.designation ?? null,
       completedAt: request.completedAt?.toISOString() ?? null,
       currentLevelName: currentLevel?.name ?? null,
       currentApproverSummary,

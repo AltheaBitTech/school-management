@@ -110,6 +110,22 @@ export const theme = createTheme({
           shadow: '0 0 0 1px rgba(148, 163, 184, 0.04), 0 8px 24px -12px rgba(0, 0, 0, 0.6)',
           shadowHover: '0 0 0 1px rgba(148, 163, 184, 0.08), 0 16px 40px -12px rgba(0, 0, 0, 0.7)',
         },
+        // Severity `.light` tokens are 14% tints. MUI derives standard-alert text from them,
+        // which makes the message unreadable on the dark surface. These overrides are solid.
+        Alert: {
+          errorColor: '#fecaca',
+          errorStandardBg: 'rgba(127, 29, 29, 0.72)',
+          errorIconColor: '#fca5a5',
+          warningColor: '#fde68a',
+          warningStandardBg: 'rgba(120, 53, 15, 0.72)',
+          warningIconColor: '#fcd34d',
+          infoColor: '#bae6fd',
+          infoStandardBg: 'rgba(12, 74, 110, 0.72)',
+          infoIconColor: '#7dd3fc',
+          successColor: '#bbf7d0',
+          successStandardBg: 'rgba(20, 83, 45, 0.72)',
+          successIconColor: '#86efac',
+        },
       },
     },
   },
@@ -335,7 +351,15 @@ export const theme = createTheme({
       },
     },
     MuiAlert: {
-      styleOverrides: { root: { borderRadius: 12 } },
+      styleOverrides: {
+        root: { borderRadius: 12 },
+        standard: ({ theme }) => ({
+          ...theme.applyStyles('dark', {
+            border: '1px solid',
+            borderColor: 'currentColor',
+          }),
+        }),
+      },
     },
     MuiLink: {
       defaultProps: { underline: 'hover' },

@@ -146,6 +146,7 @@ export default function NoticesPage() {
             <TableRow>
               <TableCell>Title</TableCell>
               <TableCell>Status</TableCell>
+              <TableCell>Read</TableCell>
               <TableCell>Published</TableCell>
               <TableCell>Scheduled</TableCell>
               <TableCell align="right">Actions</TableCell>
@@ -157,6 +158,16 @@ export default function NoticesPage() {
                 <TableCell>{notice.title}</TableCell>
                 <TableCell>
                   <StatusChip status={notice.status} label={formatNoticeStatus(notice.status)} />
+                </TableCell>
+                <TableCell>
+                  {notice.status === 'PUBLISHED' ? (
+                    <StatusChip
+                      status={notice.readState ? 'READ' : 'UNREAD'}
+                      label={notice.readState ? 'Read' : 'Unread'}
+                    />
+                  ) : (
+                    '—'
+                  )}
                 </TableCell>
                 <TableCell>
                   {notice.publishedAt ? new Date(notice.publishedAt).toLocaleString() : '—'}

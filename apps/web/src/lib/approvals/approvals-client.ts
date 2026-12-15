@@ -13,6 +13,8 @@ export interface ApprovalRequest {
   status: ApprovalRequestStatus;
   currentLevel: number;
   submittedById: string;
+  submittedByName?: string | null;
+  submittedByDesignation?: string | null;
   completedAt?: string | null;
   currentLevelName?: string | null;
   currentApproverSummary?: string | null;

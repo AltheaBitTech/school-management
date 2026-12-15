@@ -43,9 +43,10 @@ import {
   type StudentFeeDetail,
 } from '@/lib/fees/fees-client';
 import {
+  localDateToday,
+  validateDateNotInFuture,
   validateOptionalMaxLength,
   validatePositiveAmount,
-  validateRequired,
 } from '@/lib/forms/validators';
 
 export default function StudentFeeDetailPage() {
@@ -111,7 +112,7 @@ export default function StudentFeeDetailPage() {
     if (!studentFee) return;
 
     const amountProblem = validatePositiveAmount(paymentAmount);
-    const dateProblem = validateRequired(paymentDate, 'Payment date');
+    const dateProblem = validateDateNotInFuture(paymentDate, 'Payment date');
     const referenceProblem = validateOptionalMaxLength(paymentReference, 'Reference', 120);
     const notesProblem = validateOptionalMaxLength(paymentNotes, 'Notes', 500);
     if (amountProblem || dateProblem || referenceProblem || notesProblem) {
@@ -319,6 +320,7 @@ export default function StudentFeeDetailPage() {
                 value={paymentDate}
                 onChange={(e) => setPaymentDate(e.target.value)}
                 InputLabelProps={{ shrink: true }}
+                inputProps={{ max: localDateToday() }}
                 required
               />
               <TextField

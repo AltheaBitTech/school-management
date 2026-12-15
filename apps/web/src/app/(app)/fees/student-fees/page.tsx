@@ -29,13 +29,15 @@ import {
   formatStudentFeeStatus,
   getStudentDisplayNameFromFee,
   listFeeStructures,
+  listFeeAssignableStudents,
   listStudentFees,
   STUDENT_FEE_STATUSES,
+  type FeeAssignableStudent,
   type FeeStructure,
   type StudentFee,
   type StudentFeeStatus,
 } from '@/lib/fees/fees-client';
-import { getStudentDisplayName, listStudents, type Student } from '@/lib/students/students-client';
+import { getStudentDisplayName } from '@/lib/students/students-client';
 
 export default function StudentFeesPage() {
   return (
@@ -51,7 +53,7 @@ function StudentFeesPageContent() {
   const studentFilter = searchParams.get('studentId') ?? '';
   const { showSuccess } = useAppSnackbar();
   const [studentFees, setStudentFees] = useState<StudentFee[]>([]);
-  const [students, setStudents] = useState<Student[]>([]);
+  const [students, setStudents] = useState<FeeAssignableStudent[]>([]);
   const [structures, setStructures] = useState<FeeStructure[]>([]);
   const [studentId, setStudentId] = useState(studentFilter);
   const [feeStructureId, setFeeStructureId] = useState('');
@@ -68,25 +70,46 @@ function StudentFeesPageContent() {
     setIsForbidden(false);
 
     try {
-      const [feesResponse, studentsResponse, structuresResponse] = await Promise.all([
+      const [feesResult, studentsResult, structuresResult] = await Promise.allSettled([
         listStudentFees({
           page: 1,
           pageSize: 100,
           studentId: studentFilter || undefined,
           status: statusFilter || undefined,
         }),
-        listStudents({ page: 1, pageSize: 100, status: 'ACTIVE' }),
+        listFeeAssignableStudents({ page: 1, pageSize: 100 }),
         listFeeStructures({ page: 1, pageSize: 100, status: 'ACTIVE' }),
       ]);
-      setStudentFees(feesResponse.data);
-      setStudents(studentsResponse.data);
-      setStructures(structuresResponse.data);
-    } catch (error) {
-      if (error instanceof ApiError && error.statusCode === 403) {
-        setIsForbidden(true);
-      } else {
-        setErrorMessage(error instanceof Error ? error.message : 'Failed to load student fees');
+
+      if (feesResult.status === 'rejected') {
+        if (feesResult.reason instanceof ApiError && feesResult.reason.statusCode === 403) {
+          setIsForbidden(true);
+        } else {
+          setErrorMessage(
+            feesResult.reason instanceof Error
+              ? feesResult.reason.message
+              : 'Failed to load student fees',
+          );
+        }
+        return;
       }
+
+      setStudentFees(feesResult.value.data);
+      setStudents(studentsResult.status === 'fulfilled' ? studentsResult.value.data : []);
+      setStructures(structuresResult.status === 'fulfilled' ? structuresResult.value.data : []);
+
+      const secondaryFailure = [studentsResult, structuresResult].find(
+        (result) => result.status === 'rejected',
+      );
+      if (secondaryFailure?.status === 'rejected') {
+        setErrorMessage(
+          secondaryFailure.reason instanceof Error
+            ? secondaryFailure.reason.message
+            : 'Some fee details could not be loaded',
+        );
+      }
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to load student fees');
     } finally {
       setIsLoading(false);
     }

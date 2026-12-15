@@ -26,6 +26,9 @@ export interface EventParticipant {
   id: string;
   participantType: EventParticipantType;
   participantId: string;
+  displayName?: string | null;
+  participantCode?: string | null;
+  detail?: string | null;
   createdAt: string;
 }
 

@@ -35,6 +35,17 @@ export async function listStudentSelfFees(params?: {
   );
 }
 
+export interface StudentSelfDocument {
+  id: string;
+  documentType: string;
+  fileName: string;
+  createdAt: string;
+}
+
+export async function listStudentSelfDocuments(): Promise<{ data: StudentSelfDocument[] }> {
+  return apiClient.get<{ data: StudentSelfDocument[] }>('/student-self/documents', { auth: true });
+}
+
 export async function generateStudentSelfIdCard(): Promise<GeneratedDocument> {
   const response = await apiClient.post<{ data: GeneratedDocument }>(
     '/student-self/certificates/id-card',

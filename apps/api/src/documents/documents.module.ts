@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../audit/audit.module';
 import { FilesModule } from '../files/files.module';
 import { PermissionsModule } from '../permissions/permissions.module';
 import { StaffModule } from '../staff/staff.module';
@@ -12,6 +13,7 @@ import { DocumentsService } from './documents.service';
 @Module({
   imports: [
     PermissionsModule,
+    AuditModule,
     FilesModule,
     StudentsModule,
     StaffModule,

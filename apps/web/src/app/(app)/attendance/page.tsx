@@ -49,6 +49,7 @@ function AttendancePageContent() {
   const [draftRemarks, setDraftRemarks] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [savingStaffId, setSavingStaffId] = useState<string | null>(null);
+  const [isSavingAll, setIsSavingAll] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
 
@@ -153,6 +154,37 @@ function AttendancePageContent() {
     }
   }
 
+  function markAllPresent(): void {
+    setDraftStatus((current) => ({
+      ...current,
+      ...Object.fromEntries(activeStaff.map((member) => [member.id, 'PRESENT' as const])),
+    }));
+  }
+
+  async function saveAll(): Promise<void> {
+    setIsSavingAll(true);
+    setErrorMessage(null);
+    let savedCount = 0;
+    try {
+      for (const member of activeStaff) {
+        const saved = await saveAttendanceForStaff({
+          existingRecord: attendanceByStaffId[member.id] ?? null,
+          staffId: member.id,
+          attendanceDate,
+          status: draftStatus[member.id] ?? 'PRESENT',
+          remarks: draftRemarks[member.id] || undefined,
+        });
+        setAttendanceByStaffId((current) => ({ ...current, [member.id]: saved }));
+        savedCount += 1;
+      }
+      showSuccess(`Saved attendance for ${savedCount} staff members.`);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to save attendance');
+    } finally {
+      setIsSavingAll(false);
+    }
+  }
+
   if (isForbidden) {
     return <ForbiddenState />;
   }
@@ -191,6 +223,17 @@ function AttendancePageContent() {
       {isLoading ? <LoadingState label="Loading attendance" columnCount={5} /> : null}
 
       {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
+
+      {!isLoading && activeStaff.length > 0 ? (
+        <Stack direction="row" spacing={1}>
+          <Button variant="outlined" disabled={isSavingAll} onClick={markAllPresent}>
+            Mark all present
+          </Button>
+          <Button variant="contained" disabled={isSavingAll} onClick={() => void saveAll()}>
+            {isSavingAll ? 'Saving all…' : 'Save all'}
+          </Button>
+        </Stack>
+      ) : null}
 
       {!isLoading && activeStaff.length === 0 ? (
         <EmptyState

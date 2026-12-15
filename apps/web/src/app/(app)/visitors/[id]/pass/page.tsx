@@ -6,6 +6,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
@@ -147,13 +148,15 @@ export default function VisitorPassPage() {
   );
 
   return (
+    <>
     <PrintPreviewFrame backHref={`/visitors/${params.id}`} backLabel="Visitor details">
       {passContent}
-      <Box sx={{ px: 3, pb: 2 }}>
-        <Typography component="a" href={`/visitors/${params.id}/badge`} color="primary">
-          Print visitor badge
-        </Typography>
-      </Box>
     </PrintPreviewFrame>
+    <Box className="print-preview-no-print" sx={{ px: 1, pt: 1 }}>
+      <Typography component={Link} href={`/visitors/${params.id}/badge`} color="primary">
+        Print visitor badge
+      </Typography>
+    </Box>
+    </>
   );
 }

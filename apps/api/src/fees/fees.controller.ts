@@ -39,6 +39,7 @@ import { RecordFeePaymentDto } from './dto/record-fee-payment.dto';
 import { FeeStructuresService } from './fee-structures.service';
 import { StudentFeesService } from './student-fees.service';
 import { PermissionsService } from '../permissions/permissions.service';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 
 @ApiTags('fees')
 @ApiBearerAuth()
@@ -175,6 +176,16 @@ export class StudentFeesController {
 @Controller('fees/students')
 export class StudentFeeSummaryController {
   constructor(private readonly studentFeesService: StudentFeesService) {}
+
+  @Get()
+  @RequirePermissions('fee.view')
+  @ApiOperation({ summary: 'List active students for fee assignment' })
+  async listAssignable(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.studentFeesService.listAssignableStudents(user.organizationId, query);
+  }
 
   @Get(':studentId/summary')
   @RequirePermissions('fee.view')

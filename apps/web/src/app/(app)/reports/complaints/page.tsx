@@ -159,7 +159,7 @@ export default function ComplaintsReportPage() {
       <PageHeader
         icon={BuildOutlined}
         title="Complaints report"
-        description="Date filters apply to complaint createdAt in the organization timezone. Open complaints match the dashboard metric (OPEN, ASSIGNED, IN_PROGRESS, COMPLETED). Age uses days from creation to closedAt when CLOSED, otherwise to now. Ageing buckets count non-closed complaints only."
+        description="Complaints created in the selected dates. Open includes assigned, in progress, and completed items that are not closed."
         actions={
           <ReportExportCsvButton
             exportPath="/reports/complaints/export.csv"
@@ -171,7 +171,12 @@ export default function ComplaintsReportPage() {
         }
       />
 
-      <ReportFilterPanel>
+      <ReportFilterPanel
+        appliedCount={
+          [startDate, endDate, status, priority, category, departmentId, assigneeId].filter(Boolean)
+            .length + (openOnly ? 1 : 0)
+        }
+      >
         <TextField
           label="From"
           type="date"
@@ -277,7 +282,7 @@ export default function ComplaintsReportPage() {
       {isLoading ? (
         <CircularProgress />
       ) : !report ? (
-        <Alert severity="info">Complaints report is unavailable.</Alert>
+        errorMessage ? null : <Alert severity="info">Complaints report is unavailable.</Alert>
       ) : (
         <>
           <Typography variant="body2" color="text.secondary">

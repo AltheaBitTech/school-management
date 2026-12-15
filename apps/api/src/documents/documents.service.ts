@@ -1,6 +1,8 @@
 import { randomUUID } from 'crypto';
 import {
   BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -20,6 +22,8 @@ import {
 } from '@prisma/client';
 import { AuthenticatedUser } from '../auth/types/authenticated-user.types';
 import { buildPaginationMeta } from '../common/dto/pagination-query.dto';
+import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from '../audit/constants/audit.constants';
+import { AuditService } from '../audit/audit.service';
 import { FilesService } from '../files/files.service';
 import { buildContentDispositionFilename } from '../files/utils/filename.util';
 import { PrismaService } from '../prisma/prisma.service';
@@ -45,6 +49,7 @@ import {
   generateSalaryCertificatePdf,
   generateIdCardPdf,
   generateVisitorPassPdf,
+  formatSalaryInWords,
 } from './services/pdf-generator.service';
 import {
   addHours,
@@ -86,6 +91,7 @@ export class DocumentsService {
     private readonly visitorsService: VisitorsService,
     private readonly filesService: FilesService,
     private readonly documentNotificationService: DocumentNotificationService,
+    private readonly auditService: AuditService,
   ) {}
 
   async ensureTemplatesForOrganization(organizationId: string, createdById?: string): Promise<void> {
@@ -250,8 +256,33 @@ export class DocumentsService {
     organizationId: string,
     actor: AuthenticatedUser,
     dto: GenerateDocumentDto,
+    options?: { allowRegenerate?: boolean },
   ): Promise<GeneratedDocumentResponseDto> {
     const expectedOwnerType = resolveDocumentOwnerType(dto.documentType);
+    if (dto.regenerate && !options?.allowRegenerate) {
+      throw new ForbiddenException({
+        code: DOCUMENT_ERROR_CODES.DOCUMENT_REGENERATE_FORBIDDEN,
+        message: 'You do not have permission to regenerate an existing document',
+      });
+    }
+    if (!dto.regenerate) {
+      const existing = await this.prisma.generatedDocument.findFirst({
+        where: {
+          organizationId,
+          documentType: dto.documentType,
+          ownerType: expectedOwnerType,
+          ownerId: dto.ownerId,
+        },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new ConflictException({
+          code: DOCUMENT_ERROR_CODES.DOCUMENT_ALREADY_GENERATED,
+          message:
+            'This document has already been generated. View or download it from Documents. An authorized user can regenerate it.',
+        });
+      }
+    }
     const organizationContext = await this.getOrganizationContext(organizationId);
     const template = await this.findActiveTemplate(organizationId, dto.documentType);
     const generatedAt = new Date();
@@ -322,6 +353,12 @@ export class DocumentsService {
       }
       case DocumentType.EXPERIENCE_LETTER: {
         const staffRecord = await this.assertActiveStaff(organizationId, dto.ownerId);
+        if (!staffRecord.joiningDate) {
+          throw new BadRequestException({
+            code: DOCUMENT_ERROR_CODES.DOCUMENT_CONTEXT_INVALID,
+            message: 'Add a joining date on the staff profile before generating an experience letter',
+          });
+        }
         staff = staffRecord;
         ownerType = DocumentOwnerType.STAFF;
         ownerId = staffRecord.id;
@@ -374,10 +411,23 @@ export class DocumentsService {
               department: staffRecord.department?.name ?? 'General',
               employeeCode: staffRecord.employeeCode,
               monthlySalary: formatCurrencyInr(salaryAmount),
+              salaryAmount,
               salaryMonth: formatSalaryMonth(salaryMonth),
+              joiningDate: staffRecord.joiningDate
+                ? formatDocumentDate(staffRecord.joiningDate)
+                : undefined,
             },
           purpose: dto.purpose,
-          ...this.copyFromTemplate(template.content, this.staffTemplateVariables(staffRecord, organizationContext.organization, generatedAt)),
+          ...this.copyFromTemplate(
+            template.content,
+            this.staffTemplateVariables(staffRecord, organizationContext.organization, generatedAt, {
+              salaryAmount,
+              purpose: dto.purpose,
+              employmentPeriod: staffRecord.joiningDate
+                ? `from ${formatDocumentDate(staffRecord.joiningDate)}`
+                : '',
+            }),
+          ),
         }),
       );
       break;
@@ -513,6 +563,21 @@ export class DocumentsService {
           },
         },
       });
+
+      if (dto.regenerate) {
+        await this.auditService.record({
+          organizationId,
+          actorUserId: actor.userId,
+          action: AUDIT_ACTIONS.DOCUMENT_REGENERATED,
+          entityType: AUDIT_ENTITY_TYPES.GENERATED_DOCUMENT,
+          entityId: created.id,
+          after: {
+            documentType: dto.documentType,
+            ownerType,
+            ownerId,
+          },
+        });
+      }
 
       const dtoResponse = this.toDto(created, { student, staff, visitor: visitorSummary });
       void this.documentNotificationService
@@ -771,12 +836,20 @@ export class DocumentsService {
     staff: Staff & { department?: { name: string } | null },
     organization: { name: string; code: string },
     generatedAt: Date,
+    extras?: { salaryAmount?: number; purpose?: string; employmentPeriod?: string },
   ) {
     return {
       'staff.name': formatStaffDisplayName(staff),
       'staff.employeeCode': staff.employeeCode,
       'staff.designation': staff.designation?.trim() || 'Staff',
       'staff.department': staff.department?.name ?? '',
+      'staff.joiningDate': staff.joiningDate ? formatDocumentDate(staff.joiningDate) : '',
+      'salary.amount':
+        extras?.salaryAmount !== undefined ? formatCurrencyInr(extras.salaryAmount) : '',
+      'salary.amountWords':
+        extras?.salaryAmount !== undefined ? formatSalaryInWords(extras.salaryAmount) : '',
+      purpose: extras?.purpose ?? '',
+      'employment.period': extras?.employmentPeriod ?? '',
       'organization.name': organization.name,
       'organization.code': organization.code,
       'generated.date': formatDocumentDate(generatedAt),

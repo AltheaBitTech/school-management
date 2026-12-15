@@ -98,6 +98,12 @@ export class ApprovalRequestDto {
   @ApiProperty()
   submittedById!: string;
 
+  @ApiPropertyOptional({ description: 'Staff or account name of the person who submitted the request' })
+  submittedByName?: string | null;
+
+  @ApiPropertyOptional()
+  submittedByDesignation?: string | null;
+
   @ApiPropertyOptional()
   completedAt?: string | null;
 

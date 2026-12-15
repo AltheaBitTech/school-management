@@ -18,6 +18,7 @@ vi.mock('next/link', () => ({
 
 vi.mock('@/lib/fees/fees-client', () => ({
   listStudentFees: vi.fn(),
+  listFeeAssignableStudents: vi.fn(),
   listFeeStructures: vi.fn(),
   assignStudentFee: vi.fn(),
   formatCurrency: (value: number) => `₹${value.toFixed(2)}`,
@@ -29,25 +30,23 @@ vi.mock('@/lib/fees/fees-client', () => ({
 }));
 
 vi.mock('@/lib/students/students-client', () => ({
-  listStudents: vi.fn(),
   getStudentDisplayName: (student: { firstName: string; lastName: string }) =>
     `${student.firstName} ${student.lastName}`,
 }));
 
-import { listFeeStructures, listStudentFees } from '@/lib/fees/fees-client';
-import { listStudents } from '@/lib/students/students-client';
+import { listFeeAssignableStudents, listFeeStructures, listStudentFees } from '@/lib/fees/fees-client';
 
 describe('StudentFeesPage', () => {
   beforeEach(() => {
     currentSearch = '';
     vi.mocked(listStudentFees).mockReset();
-    vi.mocked(listStudents).mockReset();
+    vi.mocked(listFeeAssignableStudents).mockReset();
     vi.mocked(listFeeStructures).mockReset();
   });
 
   it('shows a loading state while student fees are being fetched', () => {
     vi.mocked(listStudentFees).mockReturnValue(new Promise(() => undefined));
-    vi.mocked(listStudents).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(listFeeAssignableStudents).mockReturnValue(new Promise(() => undefined));
     vi.mocked(listFeeStructures).mockReturnValue(new Promise(() => undefined));
 
     renderWithAppProviders(<StudentFeesPage />);
@@ -82,16 +81,13 @@ describe('StudentFeesPage', () => {
       ],
       meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
     });
-    vi.mocked(listStudents).mockResolvedValue({
+    vi.mocked(listFeeAssignableStudents).mockResolvedValue({
       data: [
         {
           id: 'student-1',
           studentCode: 'ADM-001',
           firstName: 'Ravi',
           lastName: 'Kumar',
-          status: 'ACTIVE',
-          createdAt: '2026-09-16T10:00:00.000Z',
-          updatedAt: '2026-09-16T10:00:00.000Z',
         },
       ],
       meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
@@ -121,9 +117,26 @@ describe('StudentFeesPage', () => {
     });
   });
 
+  it('still shows fees when the student picker is forbidden', async () => {
+    vi.mocked(listStudentFees).mockResolvedValue({
+      data: [],
+      meta: { page: 1, pageSize: 100, total: 0, totalPages: 0 },
+    });
+    vi.mocked(listFeeAssignableStudents).mockRejectedValue(new ApiError('Forbidden', 403));
+    vi.mocked(listFeeStructures).mockResolvedValue({
+      data: [],
+      meta: { page: 1, pageSize: 100, total: 0, totalPages: 0 },
+    });
+
+    renderWithAppProviders(<StudentFeesPage />);
+
+    expect(await screen.findByText('No student fees found for the selected filter.')).toBeInTheDocument();
+    expect(screen.queryByText('Access denied')).not.toBeInTheDocument();
+  });
+
   it('shows a forbidden state on 403 responses', async () => {
     vi.mocked(listStudentFees).mockRejectedValue(new ApiError('Forbidden', 403));
-    vi.mocked(listStudents).mockResolvedValue({
+    vi.mocked(listFeeAssignableStudents).mockResolvedValue({
       data: [],
       meta: { page: 1, pageSize: 100, total: 0, totalPages: 0 },
     });
@@ -143,7 +156,7 @@ describe('StudentFeesPage', () => {
     currentSearch = 'studentId=student-1';
     const empty = { data: [], meta: { page: 1, pageSize: 100, total: 0, totalPages: 0 } };
     vi.mocked(listStudentFees).mockResolvedValue(empty);
-    vi.mocked(listStudents).mockResolvedValue(empty);
+    vi.mocked(listFeeAssignableStudents).mockResolvedValue(empty);
     vi.mocked(listFeeStructures).mockResolvedValue(empty);
 
     renderWithAppProviders(<StudentFeesPage />);

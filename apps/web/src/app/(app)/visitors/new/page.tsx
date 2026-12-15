@@ -38,6 +38,7 @@ export default function NewVisitorPage() {
   const [hostStaffId, setHostStaffId] = useState('');
   const [remarks, setRemarks] = useState('');
   const [photoFileId, setPhotoFileId] = useState<string | undefined>();
+  const [photoBlocked, setPhotoBlocked] = useState(false);
   const [repeatVisitorHint, setRepeatVisitorHint] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
@@ -117,6 +118,7 @@ export default function NewVisitorPage() {
             submitLabel="Register & check in"
             submittingLabel="Submitting…"
             isSubmitting={isSubmitting}
+            submitDisabled={photoBlocked}
           />
         }
       >
@@ -176,7 +178,11 @@ export default function NewVisitorPage() {
             onChange={(event) => setVehicleNumber(event.target.value)}
             fullWidth
           />
-          <VisitorPhotoCapture photoFileId={photoFileId} onChange={setPhotoFileId} />
+          <VisitorPhotoCapture
+            photoFileId={photoFileId}
+            onChange={setPhotoFileId}
+            onStatusChange={(status) => setPhotoBlocked(status.isUploading || status.hasError)}
+          />
         </FormSection>
 
         <FormSection title="Visit details" maxWidth="100%">

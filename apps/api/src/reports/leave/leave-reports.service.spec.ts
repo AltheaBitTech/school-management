@@ -15,6 +15,7 @@ describe('LeaveReportsService', () => {
       aggregate: jest.fn(),
     },
     department: { findMany: jest.fn() },
+    staff: { findMany: jest.fn() },
     leaveBalance: { findMany: jest.fn() },
   };
 
@@ -29,6 +30,7 @@ describe('LeaveReportsService', () => {
     prisma.leaveRequest.groupBy.mockResolvedValue([]);
     prisma.leaveRequest.aggregate.mockResolvedValue({ _sum: { duration: new Decimal(0) } });
     prisma.department.findMany.mockResolvedValue([]);
+    prisma.staff.findMany.mockResolvedValue([]);
     prisma.leaveBalance.findMany.mockResolvedValue([]);
   });
 
@@ -65,11 +67,16 @@ describe('LeaveReportsService', () => {
 
   it('aggregates summary counts from leave request status', async () => {
     prisma.leaveRequest.count.mockResolvedValue(4);
-    prisma.leaveRequest.groupBy.mockResolvedValue([
-      { status: LeaveRequestStatus.PENDING_APPROVAL, _count: { _all: 2 } },
-      { status: LeaveRequestStatus.APPROVED, _count: { _all: 1 } },
-      { status: LeaveRequestStatus.REJECTED, _count: { _all: 1 } },
-    ]);
+    prisma.leaveRequest.groupBy.mockImplementation(async (args: { by: string[] }) => {
+      if (args.by.includes('staffId')) {
+        return [];
+      }
+      return [
+        { status: LeaveRequestStatus.PENDING_APPROVAL, _count: { _all: 2 } },
+        { status: LeaveRequestStatus.APPROVED, _count: { _all: 1 } },
+        { status: LeaveRequestStatus.REJECTED, _count: { _all: 1 } },
+      ];
+    });
     prisma.leaveRequest.aggregate.mockResolvedValue({ _sum: { duration: new Decimal(3) } });
     prisma.leaveRequest.findMany.mockImplementation((args: { distinct?: string[] }) => {
       if (args?.distinct) {

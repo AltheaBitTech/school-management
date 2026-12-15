@@ -28,6 +28,33 @@ export function parseOptionalFeeDate(value: string | undefined, fieldName: strin
   return parseFeeDate(value, fieldName);
 }
 
+export function todayInTimezone(timezone: string, now = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now);
+  } catch {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now);
+  }
+}
+
+export function assertPaymentDateNotInFuture(paymentDate: string, today: string): void {
+  if (paymentDate > today) {
+    throw new BadRequestException({
+      code: FEE_ERROR_CODES.INVALID_DATE,
+      message: 'Payment date cannot be in the future',
+    });
+  }
+}
+
 export function assertValidFeePeriod(periodStart: Date, periodEnd: Date): void {
   if (periodEnd < periodStart) {
     throw new BadRequestException({

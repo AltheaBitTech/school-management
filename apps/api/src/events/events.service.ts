@@ -74,7 +74,7 @@ export class EventsService {
     ]);
 
     return {
-      data: events.map((event) => this.toDto(event)),
+      data: await this.toDtos(events),
       meta: buildPaginationMeta(query.page, query.pageSize, total),
     };
   }
@@ -243,7 +243,8 @@ export class EventsService {
       where: { organizationId, eventId },
       orderBy: { createdAt: 'asc' },
     });
-    return { data: participants.map((participant) => this.toParticipantDto(participant)) };
+    const summaries = await this.loadParticipantSummaries(this.prisma, organizationId, participants);
+    return { data: participants.map((participant) => this.toParticipantDto(participant, summaries)) };
   }
 
   async addParticipant(
@@ -259,7 +260,8 @@ export class EventsService {
         const participant = await tx.eventParticipant.create({
           data: { organizationId, eventId, ...dto },
         });
-        return this.toParticipantDto(participant);
+        const summaries = await this.loadParticipantSummaries(tx, organizationId, [participant]);
+        return this.toParticipantDto(participant, summaries);
       } catch (error) {
         this.rethrowKnownConflict(error, 'Participant is already assigned to this event', EVENT_ERROR_CODES.DUPLICATE_PARTICIPANT);
         throw error;
@@ -281,11 +283,32 @@ export class EventsService {
         });
       }
       await tx.eventParticipant.delete({ where: { id: participant.id } });
-      return { data: this.toParticipantDto(participant) };
+      const summaries = await this.loadParticipantSummaries(tx, organizationId, [participant]);
+      return { data: this.toParticipantDto(participant, summaries) };
     });
   }
 
-  toDto(event: EventWithRelations) {
+  async toDto(event: EventWithRelations) {
+    const [dto] = await this.toDtos([event]);
+    return dto;
+  }
+
+  async toDtos(events: EventWithRelations[]) {
+    if (events.length === 0) {
+      return [];
+    }
+    const summaries = await this.loadParticipantSummaries(
+      this.prisma,
+      events[0].organizationId,
+      events.flatMap((event) => event.participants),
+    );
+    return events.map((event) => this.toDtoSync(event, summaries));
+  }
+
+  private toDtoSync(
+    event: EventWithRelations,
+    summaries: Awaited<ReturnType<EventsService['loadParticipantSummaries']>>,
+  ) {
     return {
       id: event.id,
       title: event.title,
@@ -302,7 +325,7 @@ export class EventsService {
       cancelledAt: event.cancelledAt?.toISOString() ?? null,
       completedAt: event.completedAt?.toISOString() ?? null,
       venue: this.toVenueDto(event.venue),
-      participants: event.participants.map((participant) => this.toParticipantDto(participant)),
+      participants: event.participants.map((participant) => this.toParticipantDto(participant, summaries)),
     };
   }
 
@@ -476,11 +499,83 @@ export class EventsService {
     return { id: venue.id, name: venue.name, location: venue.location, capacity: venue.capacity, active: venue.active };
   }
 
-  private toParticipantDto(participant: EventParticipant) {
+  private async loadParticipantSummaries(
+    db: PrismaService | Prisma.TransactionClient,
+    organizationId: string,
+    participants: Array<Pick<EventParticipant, 'participantType' | 'participantId'>>,
+  ) {
+    const staffIds = participants
+      .filter((participant) => participant.participantType === EventParticipantType.STAFF)
+      .map((participant) => participant.participantId);
+    const studentIds = participants
+      .filter((participant) => participant.participantType === EventParticipantType.STUDENT)
+      .map((participant) => participant.participantId);
+    const [staffMembers, students] = await Promise.all([
+      staffIds.length
+        ? db.staff.findMany({
+            where: { organizationId, id: { in: staffIds } },
+            select: {
+              id: true,
+              employeeCode: true,
+              firstName: true,
+              lastName: true,
+              displayName: true,
+              designation: true,
+              department: { select: { name: true } },
+            },
+          })
+        : [],
+      studentIds.length
+        ? db.student.findMany({
+            where: { organizationId, id: { in: studentIds } },
+            select: {
+              id: true,
+              studentCode: true,
+              firstName: true,
+              lastName: true,
+              displayName: true,
+              studentClass: true,
+              section: true,
+            },
+          })
+        : [],
+    ]);
+    return {
+      staff: new Map(staffMembers.map((member) => [member.id, member])),
+      students: new Map(students.map((student) => [student.id, student])),
+    };
+  }
+
+  private toParticipantDto(
+    participant: EventParticipant,
+    summaries: Awaited<ReturnType<EventsService['loadParticipantSummaries']>>,
+  ) {
+    const staff =
+      participant.participantType === EventParticipantType.STAFF
+        ? summaries.staff.get(participant.participantId)
+        : undefined;
+    const student =
+      participant.participantType === EventParticipantType.STUDENT
+        ? summaries.students.get(participant.participantId)
+        : undefined;
+    const displayName = staff
+      ? staff.displayName?.trim() || `${staff.firstName} ${staff.lastName}`.trim()
+      : student
+        ? student.displayName?.trim() || `${student.firstName} ${student.lastName}`.trim()
+        : null;
+    const detail = staff
+      ? [staff.designation, staff.department?.name].filter(Boolean).join(' · ') || null
+      : student
+        ? [student.studentClass, student.section].filter(Boolean).join(' · ') || null
+        : null;
+
     return {
       id: participant.id,
       participantType: participant.participantType,
       participantId: participant.participantId,
+      displayName,
+      participantCode: staff?.employeeCode ?? student?.studentCode ?? null,
+      detail,
       createdAt: participant.createdAt.toISOString(),
     };
   }

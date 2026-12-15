@@ -3,6 +3,7 @@
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Pagination from '@mui/material/Pagination';
 import Stack from '@mui/material/Stack';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -29,6 +30,8 @@ import {
 function StaffAttendancePageContent() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [records, setRecords] = useState<StaffSelfAttendanceRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -42,13 +45,14 @@ function StaffAttendancePageContent() {
       setErrorMessage(null);
       try {
         const response = await listStaffSelfAttendance({
-          page: 1,
-          pageSize: 100,
+          page,
+          pageSize: 25,
           fromDate: fromDate || undefined,
           toDate: toDate || undefined,
         });
         if (!cancelled) {
           setRecords(response.data);
+          setTotalPages(Math.max(1, Math.ceil(response.meta.total / response.meta.pageSize)));
         }
       } catch (error) {
         if (!cancelled) {
@@ -70,7 +74,7 @@ function StaffAttendancePageContent() {
     return () => {
       cancelled = true;
     };
-  }, [fromDate, toDate]);
+  }, [fromDate, toDate, page]);
 
   if (isForbidden) {
     return <ForbiddenState />;
@@ -87,7 +91,10 @@ function StaffAttendancePageContent() {
           label="From date"
           type="date"
           value={fromDate}
-          onChange={(event) => setFromDate(event.target.value)}
+          onChange={(event) => {
+            setFromDate(event.target.value);
+            setPage(1);
+          }}
           InputLabelProps={{ shrink: true }}
           fullWidth
         />
@@ -95,7 +102,10 @@ function StaffAttendancePageContent() {
           label="To date"
           type="date"
           value={toDate}
-          onChange={(event) => setToDate(event.target.value)}
+          onChange={(event) => {
+            setToDate(event.target.value);
+            setPage(1);
+          }}
           InputLabelProps={{ shrink: true }}
           fullWidth
         />
@@ -138,6 +148,14 @@ function StaffAttendancePageContent() {
           </TableBody>
         </AppTable>
       )}
+      {totalPages > 1 ? (
+        <Pagination
+          count={totalPages}
+          page={page}
+          onChange={(_, nextPage) => setPage(nextPage)}
+          sx={{ mt: 2 }}
+        />
+      ) : null}
     </ListPageShell>
   );
 }

@@ -3,6 +3,7 @@
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -40,6 +41,70 @@ function formatPercentage(value: number | null): string {
   return `${value}%`;
 }
 
+function WeekAttendanceGrid({
+  records,
+  startDate,
+  endDate,
+}: {
+  records: AttendanceReport['data'];
+  startDate: string;
+  endDate: string;
+}) {
+  const days: string[] = [];
+  const cursor = new Date(`${startDate}T00:00:00`);
+  const last = new Date(`${endDate}T00:00:00`);
+  while (cursor <= last && days.length < 7) {
+    if (cursor.getDay() !== 0) {
+      const month = String(cursor.getMonth() + 1).padStart(2, '0');
+      const day = String(cursor.getDate()).padStart(2, '0');
+      days.push(`${cursor.getFullYear()}-${month}-${day}`);
+    }
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  const rows = new Map<string, { name: string; byDate: Record<string, string> }>();
+  for (const record of records) {
+    const row = rows.get(record.staffId) ?? { name: record.staffName, byDate: {} };
+    const code =
+      record.status === 'PRESENT' ? 'P' : record.status === 'ABSENT' ? 'A' : record.status === 'ON_LEAVE' ? 'L' : '·';
+    row.byDate[record.attendanceDate] = code;
+    rows.set(record.staffId, row);
+  }
+  if (rows.size === 0 || days.length === 0) {
+    return null;
+  }
+  const labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  return (
+    <Box>
+      <Typography variant="h6" gutterBottom>
+        Week view
+      </Typography>
+      <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+        P present, A absent, L leave. This grid uses the records on this page.
+      </Typography>
+      <ResponsiveTable size="small" mobileCards={false}>
+        <TableHead>
+          <TableRow>
+            <TableCell>Name</TableCell>
+            {days.map((day) => (
+              <TableCell key={day}>{labels[new Date(`${day}T00:00:00`).getDay()]}</TableCell>
+            ))}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {[...rows.entries()].map(([staffId, row]) => (
+            <TableRow key={staffId}>
+              <TableCell>{row.name}</TableCell>
+              {days.map((day) => (
+                <TableCell key={day}>{row.byDate[day] ?? '—'}</TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </ResponsiveTable>
+    </Box>
+  );
+}
+
 function AttendanceReportPageContent() {
   const searchParams = useSearchParams();
   const initialDate = searchParams.get('date') ?? '';
@@ -56,6 +121,31 @@ function AttendanceReportPageContent() {
   const [isForbidden, setIsForbidden] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [departmentError, setDepartmentError] = useState<string | null>(null);
+
+  function applyPreset(kind: 'day' | 'week' | 'month'): void {
+    const today = new Date();
+    const iso = (value: Date) => {
+      const month = String(value.getMonth() + 1).padStart(2, '0');
+      const day = String(value.getDate()).padStart(2, '0');
+      return `${value.getFullYear()}-${month}-${day}`;
+    };
+    setPage(1);
+    if (kind === 'day') {
+      setDate(iso(today));
+      setStartDate('');
+      setEndDate('');
+      return;
+    }
+    const start = new Date(today);
+    if (kind === 'week') {
+      start.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    } else {
+      start.setDate(1);
+    }
+    setDate('');
+    setStartDate(iso(start));
+    setEndDate(iso(today));
+  }
 
   const queryParams = useMemo(() => {
     if (date) {
@@ -145,6 +235,21 @@ function AttendanceReportPageContent() {
       />
 
       <ReportFilterPanel>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ width: '100%' }}>
+          <Button
+            size="small"
+            variant={date && !startDate ? 'contained' : 'outlined'}
+            onClick={() => applyPreset('day')}
+          >
+            Daily
+          </Button>
+          <Button size="small" variant="outlined" onClick={() => applyPreset('week')}>
+            Weekly
+          </Button>
+          <Button size="small" variant="outlined" onClick={() => applyPreset('month')}>
+            Monthly
+          </Button>
+        </Stack>
         <TextField
           label="Date (single day)"
           type="date"
@@ -254,7 +359,7 @@ function AttendanceReportPageContent() {
           {report.breakdown.byDepartment.length > 0 ? (
             <Box>
               <Typography variant="h6" gutterBottom>By department</Typography>
-              <ResponsiveTable size="small">
+              <ResponsiveTable size="small" mobileCards={false}>
                 <TableHead>
                   <TableRow>
                     <TableCell>Department</TableCell>
@@ -277,6 +382,10 @@ function AttendanceReportPageContent() {
                 </TableBody>
               </ResponsiveTable>
             </Box>
+          ) : null}
+
+          {!date && startDate && endDate ? (
+            <WeekAttendanceGrid records={report.data} startDate={startDate} endDate={endDate} />
           ) : null}
 
           {isEmpty ? (

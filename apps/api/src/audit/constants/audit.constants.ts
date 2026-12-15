@@ -17,6 +17,7 @@ export const AUDIT_ACTIONS = {
   PASSWORD_RESET_COMPLETED: 'PASSWORD_RESET_COMPLETED',
   STAFF_BULK_IMPORTED: 'STAFF_BULK_IMPORTED',
   STUDENT_BULK_IMPORTED: 'STUDENT_BULK_IMPORTED',
+  DOCUMENT_REGENERATED: 'DOCUMENT_REGENERATED',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
@@ -30,6 +31,7 @@ export const AUDIT_ENTITY_TYPES = {
   ORGANIZATION_REGISTRATION_REQUEST: 'OrganizationRegistrationRequest',
   STAFF: 'Staff',
   STUDENT: 'Student',
+  GENERATED_DOCUMENT: 'GeneratedDocument',
 } as const;
 
 export const AUDIT_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

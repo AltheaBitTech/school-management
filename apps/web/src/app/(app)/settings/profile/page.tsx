@@ -12,6 +12,7 @@ import { FormPageFooter, FormSection } from '@/components/ui/FormSection';
 import { FormPageShell } from '@/components/ui/FormPageShell';
 import { ApiError, apiClient } from '@/lib/api/client';
 import { validateEmail, validateOptionalPhone } from '@/lib/forms/validators';
+import { useTerminology } from '@/lib/terminology/use-terminology';
 
 interface SchoolProfile {
   name: string;
@@ -23,6 +24,8 @@ interface SchoolProfile {
 
 export default function SchoolProfilePage() {
   const { showSuccess } = useAppSnackbar();
+  const terms = useTerminology();
+  const profileLabel = `${terms.institution} profile`;
   const [profile, setProfile] = useState<SchoolProfile | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
@@ -34,9 +37,9 @@ export default function SchoolProfilePage() {
       .then((response) => setProfile(response.data))
       .catch((error) => {
         if (error instanceof ApiError && error.statusCode === 403) setIsForbidden(true);
-        else setErrorMessage(error instanceof Error ? error.message : 'Could not load the school profile');
+        else setErrorMessage(error instanceof Error ? error.message : `Could not load the ${profileLabel.toLowerCase()}`);
       });
-  }, []);
+  }, [profileLabel]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -61,9 +64,9 @@ export default function SchoolProfilePage() {
         { auth: true },
       );
       setProfile(response.data);
-      showSuccess('School profile saved. New documents and receipts will use it.');
+      showSuccess(`${profileLabel} saved. New documents and receipts will use it.`);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Could not save the school profile');
+      setErrorMessage(error instanceof Error ? error.message : `Could not save the ${profileLabel.toLowerCase()}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -74,7 +77,7 @@ export default function SchoolProfilePage() {
   return (
     <Box component="form" onSubmit={(event) => void handleSubmit(event)}>
       <FormPageShell
-        title="School profile"
+        title={profileLabel}
         description="Name stays as registered. Address, phone, and email appear on certificates, receipts, and notices."
         icon={AccountBalanceOutlined}
         footer={

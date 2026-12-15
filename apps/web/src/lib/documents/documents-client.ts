@@ -129,6 +129,7 @@ export interface GenerateDocumentInput {
   salaryMonth?: string;
   relievingReason?: string;
   leavingDate?: string;
+  regenerate?: boolean;
 }
 
 interface PaginatedDocumentsResponse {

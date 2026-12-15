@@ -21,6 +21,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AuthenticatedUser } from '../auth/types/authenticated-user.types';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
+import { PermissionsService } from '../permissions/permissions.service';
 import { DocumentsService } from './documents.service';
 import {
   GeneratedDocumentDetailResponseDto,
@@ -38,7 +39,10 @@ import { ListDocumentSubjectsQueryDto } from './dto/list-document-subjects-query
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('documents')
 export class DocumentsController {
-  constructor(private readonly documentsService: DocumentsService) {}
+  constructor(
+    private readonly documentsService: DocumentsService,
+    private readonly permissionsService: PermissionsService,
+  ) {}
 
   @Get()
   @RequirePermissions('document.view')
@@ -87,7 +91,15 @@ export class DocumentsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: GenerateDocumentDto,
   ) {
-    const document = await this.documentsService.generateDocument(user.organizationId, user, dto);
+    const permissions =
+      (await this.permissionsService.getEffectivePermissions(
+        user.userId,
+        user.organizationId,
+        user.activeRoleId ?? '',
+      )) ?? [];
+    const document = await this.documentsService.generateDocument(user.organizationId, user, dto, {
+      allowRegenerate: permissions.includes('document.regenerate'),
+    });
     return { data: document };
   }
 

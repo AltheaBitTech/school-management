@@ -1,5 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
+import { FEE_DATE_PATTERN } from '../constants/fee.constants';
+
+const FEE_DATE_MESSAGE = 'Use a date in YYYY-MM-DD format';
 
 export class CreateFeeStructureDto {
   @ApiProperty({ example: 'Annual Tuition 2026' })
@@ -20,11 +23,11 @@ export class CreateFeeStructureDto {
   amount!: number;
 
   @ApiProperty({ example: '2026-04-01' })
-  @IsDateString()
+  @Matches(FEE_DATE_PATTERN, { message: FEE_DATE_MESSAGE })
   periodStart!: string;
 
   @ApiProperty({ example: '2027-03-31' })
-  @IsDateString()
+  @Matches(FEE_DATE_PATTERN, { message: FEE_DATE_MESSAGE })
   periodEnd!: string;
 
   @ApiPropertyOptional({ example: 'Term 1' })
@@ -35,7 +38,7 @@ export class CreateFeeStructureDto {
 
   @ApiPropertyOptional({ example: '2026-06-15' })
   @IsOptional()
-  @IsDateString()
+  @Matches(FEE_DATE_PATTERN, { message: FEE_DATE_MESSAGE })
   dueDate?: string;
 
   @ApiPropertyOptional({ example: '2025-2026' })

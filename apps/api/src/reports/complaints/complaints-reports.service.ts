@@ -217,71 +217,83 @@ export class ComplaintsReportsService {
     return where;
   }
 
+  private async loadStatusByAssignee(where: Prisma.ComplaintWhereInput) {
+    return this.prisma.complaint.groupBy({
+      by: ['assignedToStaffId', 'status'],
+      where,
+      _count: { _all: true },
+    });
+  }
+
   private async buildDepartmentBreakdown(
     organizationId: string,
     where: Prisma.ComplaintWhereInput,
     departmentIdFilter?: string,
   ) {
-    const departments = await this.prisma.department.findMany({
-      where: {
-        organizationId,
-        ...(departmentIdFilter ? { id: departmentIdFilter } : {}),
-      },
-      select: { id: true, name: true },
-      orderBy: { name: 'asc' },
-    });
-
-    const segments: Array<{ departmentId: string | null; departmentName: string }> = [
-      ...departments.map((department) => ({
-        departmentId: department.id,
-        departmentName: department.name,
-      })),
-      ...(departmentIdFilter
-        ? []
-        : [{ departmentId: null, departmentName: 'Unassigned / no department' }]),
-    ];
-
-    return Promise.all(
-      segments.map(async (segment) => {
-        const segmentWhere: Prisma.ComplaintWhereInput = {
-          ...where,
-          ...(segment.departmentId
-            ? {
-                assignedToStaff: {
-                  organizationId,
-                  departmentId: segment.departmentId,
-                },
-              }
-            : {
-                OR: [
-                  { assignedToStaffId: null },
-                  { assignedToStaff: { departmentId: null } },
-                ],
-              }),
-        };
-
-        const [total, open, completed] = await Promise.all([
-          this.prisma.complaint.count({ where: segmentWhere }),
-          this.prisma.complaint.count({
-            where: {
-              ...segmentWhere,
-              status: { in: [...OPEN_COMPLAINT_STATUSES] },
-            },
-          }),
-          this.prisma.complaint.count({
-            where: { ...segmentWhere, status: ComplaintStatus.COMPLETED },
-          }),
-        ]);
-
-        return {
-          departmentId: segment.departmentId,
-          departmentName: segment.departmentName,
-          total,
-          open,
-          completed,
-        };
+    const [departments, statusGroups] = await Promise.all([
+      this.prisma.department.findMany({
+        where: {
+          organizationId,
+          ...(departmentIdFilter ? { id: departmentIdFilter } : {}),
+        },
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
       }),
-    );
+      this.loadStatusByAssignee(where),
+    ]);
+
+    const staffIds = statusGroups
+      .map((group) => group.assignedToStaffId)
+      .filter((id): id is string => id !== null);
+    const staffMembers = staffIds.length
+      ? await this.prisma.staff.findMany({
+          where: { organizationId, id: { in: staffIds } },
+          select: { id: true, departmentId: true },
+        })
+      : [];
+    const departmentByStaffId = new Map(staffMembers.map((staff) => [staff.id, staff.departmentId]));
+    const openStatuses = new Set<string>(OPEN_COMPLAINT_STATUSES);
+    const buckets = new Map<string, { total: number; open: number; completed: number }>();
+
+    for (const group of statusGroups) {
+      const departmentId = group.assignedToStaffId
+        ? departmentByStaffId.get(group.assignedToStaffId) ?? null
+        : null;
+      if (departmentIdFilter && departmentId !== departmentIdFilter) {
+        continue;
+      }
+      const key = departmentId ?? '__none__';
+      const bucket = buckets.get(key) ?? { total: 0, open: 0, completed: 0 };
+      bucket.total += group._count._all;
+      if (openStatuses.has(group.status)) {
+        bucket.open += group._count._all;
+      }
+      if (group.status === ComplaintStatus.COMPLETED) {
+        bucket.completed += group._count._all;
+      }
+      buckets.set(key, bucket);
+    }
+
+    const empty = { total: 0, open: 0, completed: 0 };
+    const rows: Array<{
+      departmentId: string | null;
+      departmentName: string;
+      total: number;
+      open: number;
+      completed: number;
+    }> = departments.map((department) => ({
+      departmentId: department.id,
+      departmentName: department.name,
+      ...(buckets.get(department.id) ?? empty),
+    }));
+    if (!departmentIdFilter) {
+      rows.push({
+        departmentId: null,
+        departmentName: 'Unassigned / no department',
+        ...(buckets.get('__none__') ?? empty),
+      });
+    }
+    return rows;
   }
 
   private async buildAssigneeBreakdown(
@@ -289,19 +301,17 @@ export class ComplaintsReportsService {
     where: Prisma.ComplaintWhereInput,
     assigneeIdFilter?: string,
   ) {
-    const assigneeGroups = await this.prisma.complaint.groupBy({
-      by: ['assignedToStaffId'],
-      where: {
-        ...where,
-        assignedToStaffId: assigneeIdFilter ? assigneeIdFilter : { not: null },
-      },
-      _count: { _all: true },
+    const statusGroups = await this.loadStatusByAssignee({
+      ...where,
+      assignedToStaffId: assigneeIdFilter ?? { not: null },
     });
-
-    const staffIds = assigneeGroups
-      .map((group) => group.assignedToStaffId)
-      .filter((id): id is string => id !== null);
-
+    const staffIds = [
+      ...new Set(
+        statusGroups
+          .map((group) => group.assignedToStaffId)
+          .filter((id): id is string => id !== null),
+      ),
+    ];
     if (staffIds.length === 0) {
       return [];
     }
@@ -315,41 +325,32 @@ export class ComplaintsReportsService {
         displayName: true,
       },
     });
+    const staffNameById = new Map(staffMembers.map((staff) => [staff.id, formatStaffName(staff)]));
+    const openStatuses = new Set<string>(OPEN_COMPLAINT_STATUSES);
+    const buckets = new Map<string, { total: number; open: number; completed: number }>();
 
-    const staffNameById = new Map(
-      staffMembers.map((staff) => [staff.id, formatStaffName(staff)]),
-    );
+    for (const group of statusGroups) {
+      if (!group.assignedToStaffId) {
+        continue;
+      }
+      const bucket = buckets.get(group.assignedToStaffId) ?? { total: 0, open: 0, completed: 0 };
+      bucket.total += group._count._all;
+      if (openStatuses.has(group.status)) {
+        bucket.open += group._count._all;
+      }
+      if (group.status === ComplaintStatus.COMPLETED) {
+        bucket.completed += group._count._all;
+      }
+      buckets.set(group.assignedToStaffId, bucket);
+    }
 
-    const rows = await Promise.all(
-      staffIds.map(async (staffId) => {
-        const segmentWhere: Prisma.ComplaintWhereInput = {
-          ...where,
-          assignedToStaffId: staffId,
-        };
-        const [total, open, completed] = await Promise.all([
-          this.prisma.complaint.count({ where: segmentWhere }),
-          this.prisma.complaint.count({
-            where: {
-              ...segmentWhere,
-              status: { in: [...OPEN_COMPLAINT_STATUSES] },
-            },
-          }),
-          this.prisma.complaint.count({
-            where: { ...segmentWhere, status: ComplaintStatus.COMPLETED },
-          }),
-        ]);
-
-        return {
-          staffId,
-          staffName: staffNameById.get(staffId) ?? 'Unknown',
-          total,
-          open,
-          completed,
-        };
-      }),
-    );
-
-    return rows.sort((a, b) => a.staffName.localeCompare(b.staffName));
+    return [...buckets.entries()]
+      .map(([staffId, counts]) => ({
+        staffId,
+        staffName: staffNameById.get(staffId) ?? 'Unknown',
+        ...counts,
+      }))
+      .sort((a, b) => a.staffName.localeCompare(b.staffName));
   }
 
   /**

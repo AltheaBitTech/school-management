@@ -22,4 +22,23 @@ describe('theme', () => {
     expect(dark?.sidebar.main).toBeTruthy();
     expect(dark?.brand.gradient).toContain('linear-gradient');
   });
+
+  it('keeps dark-mode alerts readable instead of tinting text from the 14% light token', () => {
+    const darkAlert = schemes.dark.palette as Palette & {
+      Alert: {
+        errorColor: string;
+        warningColor: string;
+        infoColor: string;
+        successColor: string;
+        errorStandardBg: string;
+      };
+    };
+    const lightAlert = schemes.light.palette as Palette & { Alert: { errorColor: string } };
+    expect(darkAlert.Alert.errorColor).toBe('#fecaca');
+    expect(darkAlert.Alert.warningColor).toBe('#fde68a');
+    expect(darkAlert.Alert.infoColor).toBe('#bae6fd');
+    expect(darkAlert.Alert.successColor).toBe('#bbf7d0');
+    expect(darkAlert.Alert.errorStandardBg).not.toContain('0.14');
+    expect(lightAlert.Alert.errorColor).not.toBe('#fecaca');
+  });
 });

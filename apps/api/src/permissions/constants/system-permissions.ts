@@ -90,6 +90,7 @@ export const SYSTEM_PERMISSIONS: SystemPermissionDefinition[] = [
   { code: 'file.delete', description: 'Delete files' },
   { code: 'document.view', description: 'View documents' },
   { code: 'document.generate', description: 'Generate documents' },
+  { code: 'document.regenerate', description: 'Regenerate a document that already exists for the same person' },
   { code: 'document.download', description: 'Download documents' },
   { code: 'document.template.update', description: 'Edit certificate template text' },
   { code: 'approval.view', description: 'View approvals' },

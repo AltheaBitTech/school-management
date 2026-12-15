@@ -28,6 +28,8 @@ import {
   downloadStudentSelfDocument,
   generateStudentSelfBonafide,
   generateStudentSelfIdCard,
+  listStudentSelfDocuments,
+  type StudentSelfDocument,
   getStudentSelfProfile,
   openStudentSelfDocument,
 } from '@/lib/student-self/student-self-client';
@@ -44,6 +46,7 @@ export default function StudentSelfProfilePage() {
   const [certificateError, setCertificateError] = useState<string | null>(null);
   const [generating, setGenerating] = useState<'bonafide' | 'idCard' | null>(null);
   const [lastDocument, setLastDocument] = useState<{ id: string; label: string } | null>(null);
+  const [ownDocuments, setOwnDocuments] = useState<StudentSelfDocument[]>([]);
   const isGeneratingCertificate = generating !== null;
 
   function generate(kind: 'bonafide' | 'idCard'): void {
@@ -53,7 +56,18 @@ export default function StudentSelfProfilePage() {
     const label = kind === 'idCard' ? 'ID card' : 'Bonafide certificate';
     const request = kind === 'idCard' ? generateStudentSelfIdCard() : generateStudentSelfBonafide();
     void request
-      .then((document) => setLastDocument({ id: document.id, label }))
+      .then((document) => {
+        setLastDocument({ id: document.id, label });
+        setOwnDocuments((current) => [
+          {
+            id: document.id,
+            documentType: document.documentType,
+            fileName: document.file?.originalName ?? label,
+            createdAt: document.createdAt,
+          },
+          ...current.filter((item) => item.id !== document.id),
+        ]);
+      })
       .catch((error) =>
         setCertificateError(error instanceof Error ? error.message : `Failed to generate ${label}`),
       )
@@ -65,6 +79,15 @@ export default function StudentSelfProfilePage() {
   }
 
   const canDownloadCertificate = user?.permissions?.includes('student.self.certificate.download');
+
+  useEffect(() => {
+    if (!canDownloadCertificate) {
+      return;
+    }
+    void listStudentSelfDocuments()
+      .then((response) => setOwnDocuments(response.data))
+      .catch(() => undefined);
+  }, [canDownloadCertificate]);
 
   useEffect(() => {
     void getStudentSelfProfile()
@@ -179,6 +202,25 @@ export default function StudentSelfProfilePage() {
                 {lastDocument.label} ready.
               </Alert>
             ) : null}
+            {ownDocuments.length > 0 ? (
+              <Stack spacing={0.5}>
+                <Typography variant="subtitle2">My documents</Typography>
+                {ownDocuments.map((document) => (
+                  <Stack key={document.id} direction="row" spacing={1} alignItems="center">
+                    <Typography variant="body2" sx={{ flex: 1 }}>
+                      {document.fileName}
+                    </Typography>
+                    <Button size="small" onClick={() => void downloadStudentSelfDocument(document.id).catch(showDocumentError)}>
+                      Download
+                    </Button>
+                  </Stack>
+                ))}
+              </Stack>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                Certificates you generate are listed here. Generating the same one again is blocked until an administrator regenerates it.
+              </Typography>
+            )}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
               <Button variant="contained" disabled={isGeneratingCertificate} onClick={() => generate('bonafide')}>
                 {generating === 'bonafide' ? 'Generating…' : 'Generate bonafide certificate'}

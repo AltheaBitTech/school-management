@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DocumentType } from '@prisma/client';
 import {
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsNotEmpty,
@@ -53,4 +54,9 @@ export class GenerateDocumentDto {
   @IsOptional()
   @IsDateString()
   leavingDate?: string;
+
+  @ApiPropertyOptional({ description: 'Replace an existing document of the same type for this person' })
+  @IsOptional()
+  @IsBoolean()
+  regenerate?: boolean;
 }

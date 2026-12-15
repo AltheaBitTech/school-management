@@ -58,7 +58,13 @@ function roleLabel(section: AttendanceSection): string {
 function StudentAttendancePageContent() {
   const canManage = useCan('student.attendance.manage');
   const { showSuccess } = useAppSnackbar();
-  const [attendanceDate, setAttendanceDate] = useState(todayDateInputValue());
+  const [attendanceDate, setAttendanceDate] = useState(() => {
+    if (typeof window === 'undefined') {
+      return todayDateInputValue();
+    }
+    const requested = new URLSearchParams(window.location.search).get('date');
+    return requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ? requested : todayDateInputValue();
+  });
   const [sections, setSections] = useState<AttendanceSection[]>([]);
   const [sectionId, setSectionId] = useState('');
   const [data, setData] = useState<SectionAttendance | null>(null);

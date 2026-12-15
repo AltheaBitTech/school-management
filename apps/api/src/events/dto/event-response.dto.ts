@@ -11,6 +11,15 @@ export class EventParticipantResponseDto {
   @ApiProperty()
   participantId!: string;
 
+  @ApiProperty({ nullable: true })
+  displayName!: string | null;
+
+  @ApiProperty({ nullable: true })
+  participantCode!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'Designation and department, or class and section' })
+  detail!: string | null;
+
   @ApiProperty()
   createdAt!: string;
 }

@@ -141,7 +141,7 @@ export default function LeaveReportPage() {
       <PageHeader
         icon={EventBusyOutlined}
         title="Leave report"
-        description="Staff leave requests use LeaveRequest.status as the source of truth. Date filters match leave periods that overlap the selected range."
+        description="Leave requests whose dates overlap the selected range."
         actions={
           <ReportExportCsvButton
             exportPath="/reports/leave/export.csv"

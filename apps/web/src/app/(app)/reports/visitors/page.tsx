@@ -144,7 +144,7 @@ export default function VisitorsReportPage() {
       <PageHeader
         icon={BadgeOutlined}
         title="Visitor report"
-        description="Date filters apply to visitor checkInAt in the organization timezone (same as the dashboard Visitors today metric). Visitor status uses VisitorStatus: CHECKED_IN means still on campus; CHECKED_OUT means checked out. Active on campus in the summary matches the dashboard count (organization-wide CHECKED_IN)."
+        description="Visitors checked in during the selected dates. Active means still on campus."
         actions={
           <ReportExportCsvButton
             exportPath="/reports/visitors/export.csv"
@@ -302,7 +302,7 @@ export default function VisitorsReportPage() {
           {report.breakdown.byPurpose.length > 0 ? (
             <Box>
               <Typography variant="h6" gutterBottom>By purpose</Typography>
-              <ResponsiveTable size="small">
+              <ResponsiveTable size="small" mobileCards={false}>
                 <TableHead>
                   <TableRow>
                     <TableCell>Purpose</TableCell>
@@ -324,7 +324,7 @@ export default function VisitorsReportPage() {
           {report.breakdown.byHost.length > 0 ? (
             <Box>
               <Typography variant="h6" gutterBottom>By host</Typography>
-              <ResponsiveTable size="small">
+              <ResponsiveTable size="small" mobileCards={false}>
                 <TableHead>
                   <TableRow>
                     <TableCell>Host</TableCell>

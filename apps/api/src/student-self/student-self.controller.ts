@@ -76,6 +76,13 @@ export class StudentSelfController {
     return { data: document };
   }
 
+  @Get('documents')
+  @RequirePermissions('student.self.certificate.download')
+  @ApiOperation({ summary: 'List documents generated for the authenticated student' })
+  async listDocuments(@CurrentUser() user: AuthenticatedUser) {
+    return this.studentSelfService.listOwnDocuments(user);
+  }
+
   @Get('documents/:documentId/download')
   @RequirePermissions('student.self.certificate.download')
   @ApiOperation({ summary: 'Download a document PDF generated for the authenticated student' })

@@ -2,15 +2,14 @@
 
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { PrintPreviewFrame } from '@/components/ui/PrintPreviewFrame';
 import { ApiError } from '@/lib/api/client';
 import { getApiV1BaseUrl } from '@/lib/api/config';
 import { getAccessToken } from '@/lib/auth/session';
@@ -91,21 +90,12 @@ export default function VisitorBadgePage() {
   const validDate = new Date(pass.passGeneratedAt).toLocaleDateString();
 
   return (
-    <Stack spacing={2} alignItems="flex-start">
-      <PageHeader
-        title="Visitor badge"
-        description="Print this card for the visitor to wear on campus."
-        actions={
-          <>
-            <Button component={Link} href={`/visitors/${params.id}/pass`}>
-              Back to pass
-            </Button>
-            <Button variant="contained" onClick={() => window.print()}>
-              Print badge
-            </Button>
-          </>
-        }
-      />
+    <PrintPreviewFrame
+      backHref={`/visitors/${params.id}/pass`}
+      backLabel="Back to pass"
+      printLabel="Print badge"
+      previewLabel="Visitor badge"
+    >
       <Box
         sx={{
           width: 340,
@@ -113,11 +103,17 @@ export default function VisitorBadgePage() {
           borderRadius: 2,
           overflow: 'hidden',
           bgcolor: '#fff',
-          '@media print': { boxShadow: 'none' },
+          '@media print': {
+            boxShadow: 'none',
+            WebkitPrintColorAdjust: 'exact',
+            printColorAdjust: 'exact',
+          },
         }}
       >
         <Box sx={{ bgcolor: 'secondary.main', color: 'common.white', px: 2, py: 1 }}>
-          <Typography variant="caption">{pass.organization.name}</Typography>
+          <Typography variant="subtitle2" sx={{ color: 'common.white' }}>
+            {pass.organization.name}
+          </Typography>
           <Typography variant="subtitle2" fontWeight={700}>
             VISITOR BADGE
           </Typography>
@@ -157,6 +153,6 @@ export default function VisitorBadgePage() {
           <Box component="img" src={pass.qrCodeDataUrl} alt="Visitor QR code" sx={{ width: 96, height: 96 }} />
         </Box>
       </Box>
-    </Stack>
+    </PrintPreviewFrame>
   );
 }

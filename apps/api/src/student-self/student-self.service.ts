@@ -63,6 +63,33 @@ export class StudentSelfService {
     });
   }
 
+  async listOwnDocuments(user: AuthenticatedUser) {
+    const student = await this.studentContextService.resolveStudentProfile(user);
+    const documents = await this.prisma.generatedDocument.findMany({
+      where: {
+        organizationId: user.organizationId,
+        ownerType: DocumentOwnerType.STUDENT,
+        ownerId: student.id,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        documentType: true,
+        createdAt: true,
+        file: { select: { originalName: true } },
+      },
+    });
+    return {
+      data: documents.map((document) => ({
+        id: document.id,
+        documentType: document.documentType,
+        fileName: document.file.originalName,
+        createdAt: document.createdAt.toISOString(),
+      })),
+    };
+  }
+
   async generateBonafideCertificate(user: AuthenticatedUser, purpose?: string) {
     const student = await this.studentContextService.resolveStudentProfile(user);
     return this.documentsService.generateDocument(user.organizationId, user, {

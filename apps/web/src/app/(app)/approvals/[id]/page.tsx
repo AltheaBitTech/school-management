@@ -178,6 +178,14 @@ export default function ApprovalDetailPage() {
         <Stack spacing={3} maxWidth={720}>
           <Stack spacing={1}>
             <Typography>
+              <strong>Requested by:</strong>{' '}
+              {request.submittedByName
+                ? request.submittedByDesignation
+                  ? `${request.submittedByName} (${request.submittedByDesignation})`
+                  : request.submittedByName
+                : '—'}
+            </Typography>
+            <Typography>
               <strong>Entity:</strong> {formatApprovalEntityType(request.entityType)}
             </Typography>
             <Typography>

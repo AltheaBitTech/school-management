@@ -9,6 +9,7 @@ import {
   validateOrganizationCode,
   validateOrganizationName,
   validateConfirmPassword,
+  validateDateNotInFuture,
   validateDateRange,
   validateDepartmentCode,
   validateOptionalTimeHHMM,
@@ -61,6 +62,8 @@ describe('form validators', () => {
     expect(validateConfirmPassword('Password123!', 'x')).toMatch(/do not match/);
     expect(validateDateRange('2026-01-10', '2026-01-09')).toMatch(/on or after/);
     expect(validateDateRange('2026-01-10', '2026-01-10')).toBeUndefined();
+    expect(validateDateNotInFuture('2099-01-01', 'Payment date', '2026-12-15')).toMatch(/future/);
+    expect(validateDateNotInFuture('2026-12-15', 'Payment date', '2026-12-15')).toBeUndefined();
     expect(validatePositiveAmount('12.5')).toBeUndefined();
     expect(validatePositiveAmount('0')).toMatch(/0.01/);
     expect(validateRequiredMaxLength('ab', 'Title', 200)).toBeUndefined();

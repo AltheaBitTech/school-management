@@ -35,6 +35,8 @@ const STATUS_TONES: Record<string, StatusTone> = {
   CHECKED_IN: 'info',
   CHECKED_OUT: 'success',
   PUBLISHED: 'success',
+  UNREAD: 'warning',
+  READ: 'success',
   TRIAL: 'info',
   OFFBOARDING: 'warning',
   OFFBOARDED: 'default',

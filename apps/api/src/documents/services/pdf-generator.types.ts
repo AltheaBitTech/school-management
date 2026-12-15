@@ -66,7 +66,9 @@ export interface SalaryData extends CommonDocumentData {
     department: string;
     employeeCode: string;
     monthlySalary: string;
+    salaryAmount?: number;
     salaryMonth: string;
+    joiningDate?: string;
   };
   purpose?: string;
 }

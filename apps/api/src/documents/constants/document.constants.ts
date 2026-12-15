@@ -9,6 +9,8 @@ export const DOCUMENT_ERROR_CODES = {
   INVALID_TEMPLATE_CONTENT: 'INVALID_TEMPLATE_CONTENT',
   DOCUMENT_OWNER_INVALID: 'DOCUMENT_OWNER_INVALID',
   DOCUMENT_CONTEXT_INVALID: 'DOCUMENT_CONTEXT_INVALID',
+  DOCUMENT_ALREADY_GENERATED: 'DOCUMENT_ALREADY_GENERATED',
+  DOCUMENT_REGENERATE_FORBIDDEN: 'DOCUMENT_REGENERATE_FORBIDDEN',
 } as const;
 
 export interface DocumentTemplateDefinition {
@@ -78,6 +80,11 @@ export const ALLOWED_TEMPLATE_VARIABLES = [
   'staff.employeeCode',
   'staff.designation',
   'staff.department',
+  'staff.joiningDate',
+  'salary.amount',
+  'salary.amountWords',
+  'purpose',
+  'employment.period',
 ] as const;
 
 export function resolveDocumentOwnerType(documentType: DocumentType): DocumentOwnerType {

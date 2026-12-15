@@ -7,7 +7,10 @@ import {
   FeePaymentMethod,
   FeeStructureStatus,
   StudentFeeStatus,
+  StudentStatus,
 } from '@prisma/client';
+import { REQUIRE_PERMISSIONS_KEY } from '../common/constants/rbac.constants';
+import { StudentFeeSummaryController } from './fees.controller';
 import { Decimal } from '@prisma/client/runtime/library';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -70,6 +73,11 @@ describe('StudentFeesService', () => {
     prisma = {
       student: {
         findFirst: jest.fn().mockResolvedValue({ id: 'student-1', organizationId: 'org-1' }),
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+      },
+      organizationSettings: {
+        findUnique: jest.fn().mockResolvedValue({ timezone: 'UTC' }),
       },
       studentFee: {
         create: jest.fn().mockResolvedValue(studentFeeRecord),
@@ -104,6 +112,36 @@ describe('StudentFeesService', () => {
       auditService as unknown as AuditService,
       { generate: jest.fn() } as unknown as PaymentReceiptPdfService,
     );
+  });
+
+  it('lists fee-assignable students only inside the caller organization', async () => {
+    await service.listAssignableStudents('org-1', { page: 1, pageSize: 100 });
+
+    expect(prisma.student.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: 'org-1', status: StudentStatus.ACTIVE },
+      }),
+    );
+  });
+
+  it('rejects a payment date in the future', async () => {
+    await expect(
+      service.recordPayment(actor as never, 'student-fee-1', {
+        amount: 10,
+        paymentDate: '2099-01-01',
+        paymentMethod: FeePaymentMethod.CASH,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('guards the fee student picker with fee.view', () => {
+    expect(
+      Reflect.getMetadata(
+        REQUIRE_PERMISSIONS_KEY,
+        StudentFeeSummaryController.prototype.listAssignable,
+      ),
+    ).toEqual(['fee.view']);
   });
 
   it('rejects zero payment amounts', async () => {

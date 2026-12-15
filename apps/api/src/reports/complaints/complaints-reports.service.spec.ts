@@ -84,6 +84,9 @@ describe('ComplaintsReportsService', () => {
     });
 
     prisma.complaint.groupBy.mockImplementation(async (args: { by: string[] }) => {
+      if (args.by.includes('assignedToStaffId')) {
+        return [];
+      }
       if (args.by.includes('status')) {
         return [
           { status: ComplaintStatus.OPEN, _count: { _all: 2 } },

@@ -7,7 +7,9 @@ import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
+import Checkbox from '@mui/material/Checkbox';
 import CircularProgress from '@mui/material/CircularProgress';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -23,6 +25,7 @@ import { FormPageShell } from '@/components/ui/FormPageShell';
 import { FormSection } from '@/components/ui/FormSection';
 import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
 import { ApiError } from '@/lib/api/client';
+import { useCan } from '@/lib/auth/use-can';
 import type { PaginationMeta } from '@/lib/departments/departments-client';
 import {
   DOCUMENT_TEMPLATE_OPTIONS,
@@ -87,6 +90,8 @@ function GenerateDocumentPageContent() {
   const [salaryMonth, setSalaryMonth] = useState('');
   const [relievingReason, setRelievingReason] = useState('');
   const [leavingDate, setLeavingDate] = useState('');
+  const [regenerate, setRegenerate] = useState(false);
+  const canRegenerate = useCan('document.regenerate');
   const [isLoadingOwners, setIsLoadingOwners] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -305,6 +310,7 @@ function GenerateDocumentPageContent() {
         salaryMonth: activeType === 'SALARY_CERTIFICATE' ? salaryMonth || undefined : undefined,
         relievingReason: activeType === 'EXPERIENCE_LETTER' ? relievingReason || undefined : undefined,
         leavingDate: activeType === 'EXPERIENCE_LETTER' ? leavingDate || undefined : undefined,
+        regenerate: regenerate || undefined,
       });
       setGeneratedDocumentId(generated.id);
       showSuccess('Document generated');
@@ -498,13 +504,27 @@ function GenerateDocumentPageContent() {
               </TextField>
             ) : null}
 
-            {activeType === 'BONAFIDE_CERTIFICATE' || activeType === 'CHARACTER_CERTIFICATE' ? (
+            {activeType === 'BONAFIDE_CERTIFICATE' ||
+            activeType === 'CHARACTER_CERTIFICATE' ||
+            activeType === 'SALARY_CERTIFICATE' ? (
               <TextField
                 label="Purpose"
                 value={purpose}
                 onChange={(event) => setPurpose(event.target.value)}
                 helperText="Optional — shown on the certificate"
                 fullWidth
+              />
+            ) : null}
+
+            {canRegenerate ? (
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={regenerate}
+                    onChange={(event) => setRegenerate(event.target.checked)}
+                  />
+                }
+                label="Regenerate if this document already exists"
               />
             ) : null}
 

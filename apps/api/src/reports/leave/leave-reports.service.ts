@@ -83,11 +83,7 @@ export class LeaveReportsService {
       statusGroups.map((group) => [group.status, group._count._all]),
     ) as Record<string, number>;
 
-    const byDepartment = await this.buildDepartmentBreakdown(
-      organizationId,
-      dateContext,
-      query,
-    );
+    const byDepartment = await this.buildDepartmentBreakdown(organizationId, where, query);
 
     const balances = query.staffId
       ? await this.loadBalancesForStaff(organizationId, query.staffId, query.leaveTypeId)
@@ -226,72 +222,88 @@ export class LeaveReportsService {
 
   private async buildDepartmentBreakdown(
     organizationId: string,
-    dateContext: ReturnType<LeaveReportsService['resolveDateContext']>,
+    where: Prisma.LeaveRequestWhereInput,
     query: LeaveReportQueryDto,
   ) {
-    const departments = await this.prisma.department.findMany({
-      where: {
-        organizationId,
-        ...(query.departmentId ? { id: query.departmentId } : {}),
-      },
-      select: { id: true, name: true },
-      orderBy: { name: 'asc' },
-    });
-
-    const segments: Array<{ departmentId: string | null; departmentName: string }> = [
-      ...departments.map((department) => ({
-        departmentId: department.id,
-        departmentName: department.name,
-      })),
-      ...(query.departmentId ? [] : [{ departmentId: null, departmentName: 'Unassigned' }]),
-    ];
-
-    const breakdown = await Promise.all(
-      segments.map(async (segment) => {
-        const segmentQuery: LeaveReportQueryDto = {
-          ...query,
-          page: 1,
-          pageSize: 25,
-          departmentId: segment.departmentId ?? query.departmentId,
-        };
-        const where = this.buildWhere(organizationId, dateContext, {
-          ...segmentQuery,
-          departmentId: segment.departmentId ?? undefined,
-        });
-        if (segment.departmentId === null) {
-          where.staff = { departmentId: { equals: null } };
-        }
-
-        const [total, pending, approved, rejected, daysAggregate] = await Promise.all([
-          this.prisma.leaveRequest.count({ where }),
-          this.prisma.leaveRequest.count({
-            where: { ...where, status: LeaveRequestStatus.PENDING_APPROVAL },
-          }),
-          this.prisma.leaveRequest.count({
-            where: { ...where, status: LeaveRequestStatus.APPROVED },
-          }),
-          this.prisma.leaveRequest.count({
-            where: { ...where, status: LeaveRequestStatus.REJECTED },
-          }),
-          this.prisma.leaveRequest.aggregate({
-            where: { ...where, status: LeaveRequestStatus.APPROVED },
-            _sum: { duration: true },
-          }),
-        ]);
-
-        return {
-          departmentId: segment.departmentId,
-          departmentName: segment.departmentName,
-          total,
-          pending,
-          approved,
-          rejected,
-          leaveDays: decimalToNumber(daysAggregate._sum.duration ?? 0),
-        };
+    const [departments, groups] = await Promise.all([
+      this.prisma.department.findMany({
+        where: {
+          organizationId,
+          ...(query.departmentId ? { id: query.departmentId } : {}),
+        },
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
       }),
-    );
+      this.prisma.leaveRequest.groupBy({
+        by: ['staffId', 'status'],
+        where,
+        _count: { _all: true },
+        _sum: { duration: true },
+      }),
+    ]);
 
-    return breakdown.filter((row) => row.total > 0);
+    const staffIds = [...new Set(groups.map((group) => group.staffId))];
+    const staffMembers = staffIds.length
+      ? await this.prisma.staff.findMany({
+          where: { organizationId, id: { in: staffIds } },
+          select: { id: true, departmentId: true },
+        })
+      : [];
+    const departmentByStaffId = new Map(staffMembers.map((staff) => [staff.id, staff.departmentId]));
+    const buckets = new Map<
+      string,
+      { total: number; pending: number; approved: number; rejected: number; leaveDays: number }
+    >();
+
+    for (const group of groups) {
+      const departmentId = departmentByStaffId.get(group.staffId) ?? null;
+      if (query.departmentId && departmentId !== query.departmentId) {
+        continue;
+      }
+      const key = departmentId ?? '__none__';
+      const bucket = buckets.get(key) ?? {
+        total: 0,
+        pending: 0,
+        approved: 0,
+        rejected: 0,
+        leaveDays: 0,
+      };
+      bucket.total += group._count._all;
+      if (group.status === LeaveRequestStatus.PENDING_APPROVAL) {
+        bucket.pending += group._count._all;
+      }
+      if (group.status === LeaveRequestStatus.APPROVED) {
+        bucket.approved += group._count._all;
+        bucket.leaveDays += decimalToNumber(group._sum.duration ?? 0);
+      }
+      if (group.status === LeaveRequestStatus.REJECTED) {
+        bucket.rejected += group._count._all;
+      }
+      buckets.set(key, bucket);
+    }
+
+    const empty = { total: 0, pending: 0, approved: 0, rejected: 0, leaveDays: 0 };
+    const rows: Array<{
+      departmentId: string | null;
+      departmentName: string;
+      total: number;
+      pending: number;
+      approved: number;
+      rejected: number;
+      leaveDays: number;
+    }> = departments.map((department) => ({
+      departmentId: department.id,
+      departmentName: department.name,
+      ...(buckets.get(department.id) ?? empty),
+    }));
+    if (!query.departmentId) {
+      rows.push({
+        departmentId: null,
+        departmentName: 'Unassigned',
+        ...(buckets.get('__none__') ?? empty),
+      });
+    }
+    return rows.filter((row) => row.total > 0);
   }
 
   private async loadBalancesForStaff(

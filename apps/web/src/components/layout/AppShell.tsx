@@ -354,7 +354,7 @@ function filterNavGroups(groups: NavGroup[], permissions: string[] | undefined):
 
 function buildOperationalNavGroups(
   permissions: string[] | undefined,
-  terms: { unitPlural: string; groupPlural: string },
+  terms: { unitPlural: string; groupPlural: string; institution: string },
 ): NavGroup[] {
   const groups = NAV_GROUPS.map((group) => {
     if (group.title === 'People') {
@@ -369,7 +369,11 @@ function buildOperationalNavGroups(
       return group;
     }
 
-    const items = [...group.items];
+    const items = group.items.map((item) =>
+      item.href === '/settings/profile'
+        ? { ...item, label: `${terms.institution} profile` }
+        : item,
+    );
     if (hasAnyReportPermission(permissions)) {
       items.push(REPORTS_NAV_ITEM);
     }
@@ -486,6 +490,7 @@ export function AppShell({ children }: AppShellProps) {
     const operationalGroups = buildOperationalNavGroups(permissions, {
       unitPlural: terms.unitPlural,
       groupPlural: terms.groupPlural,
+      institution: terms.institution,
     });
 
     if (isStaffNav) {
@@ -505,7 +510,7 @@ export function AppShell({ children }: AppShellProps) {
     }
 
     return operationalGroups;
-  }, [isStaffNav, isStudentNav, isParentNav, isPlatformOrg, user?.permissions, terms.unitPlural, terms.groupPlural]);
+  }, [isStaffNav, isStudentNav, isParentNav, isPlatformOrg, user?.permissions, terms.unitPlural, terms.groupPlural, terms.institution]);
   const homeHref = isStaffNav
     ? '/staff/dashboard'
     : isStudentNav

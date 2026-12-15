@@ -4,6 +4,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button, TextField, Alert, Box, CircularProgress, Stack } from '@mui/material';
 import Link from 'next/link';
+import { PasswordField } from '@/components/ui/PasswordField';
 import { apiClient } from '@/lib/api/client';
 import { validateConfirmPassword, validatePassword } from '@/lib/forms/validators';
 
@@ -175,9 +176,8 @@ export function CompleteSignupForm() {
           helperText="Administrator email for this signup"
         />
 
-        <TextField
+        <PasswordField
           fullWidth
-          type="password"
           label="Password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -185,9 +185,8 @@ export function CompleteSignupForm() {
           helperText="Minimum 8 characters"
         />
 
-        <TextField
+        <PasswordField
           fullWidth
-          type="password"
           label="Confirm Password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}

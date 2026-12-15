@@ -47,14 +47,14 @@ export class EventsController {
   @ApiOperation({ summary: 'Create an event' })
   async createEvent(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateEventDto) {
     const event = await this.eventsService.create(user.organizationId, user, dto);
-    return { data: this.eventsService.toDto(event) };
+    return { data: await this.eventsService.toDto(event) };
   }
 
   @Get('events/:id')
   @RequirePermissions('event.view')
   async getEvent(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
     const event = await this.eventsService.findById(user.organizationId, id);
-    return { data: this.eventsService.toDto(event) };
+    return { data: await this.eventsService.toDto(event) };
   }
 
   @Patch('events/:id')
@@ -65,7 +65,7 @@ export class EventsController {
     @Body() dto: UpdateEventDto,
   ) {
     const event = await this.eventsService.update(user.organizationId, id, dto);
-    return { data: this.eventsService.toDto(event) };
+    return { data: await this.eventsService.toDto(event) };
   }
 
   @Post('events/:id/cancel')
@@ -73,7 +73,7 @@ export class EventsController {
   @RequirePermissions('event.cancel')
   async cancelEvent(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
     const event = await this.eventsService.cancel(user.organizationId, id);
-    return { data: this.eventsService.toDto(event) };
+    return { data: await this.eventsService.toDto(event) };
   }
 
   @Post('events/:id/schedule')
@@ -81,7 +81,7 @@ export class EventsController {
   @RequirePermissions('event.update')
   async scheduleEvent(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
     const event = await this.eventsService.schedule(user.organizationId, id);
-    return { data: this.eventsService.toDto(event) };
+    return { data: await this.eventsService.toDto(event) };
   }
 
   @Post('events/:id/complete')
@@ -89,7 +89,7 @@ export class EventsController {
   @RequirePermissions('event.complete')
   async completeEvent(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
     const event = await this.eventsService.complete(user.organizationId, id);
-    return { data: this.eventsService.toDto(event) };
+    return { data: await this.eventsService.toDto(event) };
   }
 
   @Post('events/:id/archive')
@@ -97,7 +97,7 @@ export class EventsController {
   @RequirePermissions('event.archive')
   async archiveEvent(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
     const event = await this.eventsService.archive(user.organizationId, id);
-    return { data: this.eventsService.toDto(event) };
+    return { data: await this.eventsService.toDto(event) };
   }
 
   @Get('venues')

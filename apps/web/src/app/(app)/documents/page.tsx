@@ -35,6 +35,8 @@ export default function DocumentsPage() {
   const canEditWording = useCan('document.template.update');
   const [documents, setDocuments] = useState<GeneratedDocument[]>([]);
   const [documentTypeFilter, setDocumentTypeFilter] = useState<DocumentType | ''>('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
@@ -52,6 +54,8 @@ export default function DocumentsPage() {
           page: 1,
           pageSize: 25,
           documentType: documentTypeFilter || undefined,
+          fromDate: fromDate || undefined,
+          toDate: toDate || undefined,
         });
         if (!cancelled) {
           setDocuments(response.data);
@@ -77,7 +81,7 @@ export default function DocumentsPage() {
     return () => {
       cancelled = true;
     };
-  }, [documentTypeFilter]);
+  }, [documentTypeFilter, fromDate, toDate]);
 
   if (isForbidden) {
     return <ForbiddenState />;
@@ -103,12 +107,13 @@ export default function DocumentsPage() {
         </>
       }
       filters={
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} useFlexGap flexWrap="wrap">
       <TextField
         select
         label="Document type"
         value={documentTypeFilter}
         onChange={(event) => setDocumentTypeFilter(event.target.value as DocumentType | '')}
-        sx={{ maxWidth: 280 }}
+        sx={{ minWidth: 220, maxWidth: 320 }}
       >
         <MenuItem value="">All types</MenuItem>
         {DOCUMENT_TYPES.map((type) => (
@@ -117,6 +122,23 @@ export default function DocumentsPage() {
           </MenuItem>
         ))}
       </TextField>
+      <TextField
+        label="From"
+        type="date"
+        value={fromDate}
+        onChange={(event) => setFromDate(event.target.value)}
+        InputLabelProps={{ shrink: true }}
+        sx={{ minWidth: 180 }}
+      />
+      <TextField
+        label="To"
+        type="date"
+        value={toDate}
+        onChange={(event) => setToDate(event.target.value)}
+        InputLabelProps={{ shrink: true }}
+        sx={{ minWidth: 180 }}
+      />
+      </Stack>
       }
     >
       {isLoading ? <LoadingState label="Loading documents" columnCount={6} /> : null}

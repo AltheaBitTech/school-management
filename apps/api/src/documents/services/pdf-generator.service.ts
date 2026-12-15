@@ -169,13 +169,16 @@ export async function generateSalaryCertificatePdf(data: SalaryData): Promise<Bu
 
   writeParagraph(doc, 'To Whom It May Concern,');
   const purpose = data.purpose?.trim() || 'official purposes';
+  const joiningLine = data.staff.joiningDate
+    ? ` The employee joined on ${data.staff.joiningDate}.`
+    : '';
   writeParagraph(
     doc,
-    `This is to certify that ${data.staff.name} (Employee Code: ${data.staff.employeeCode}) is employed with ${data.organization.name} as ${data.staff.designation} in the ${data.staff.department} department.`,
+    `This is to certify that ${data.staff.name} (Employee Code: ${data.staff.employeeCode}) is employed with ${data.organization.name} as ${data.staff.designation} in the ${data.staff.department} department.${joiningLine}`,
   );
   writeParagraph(
     doc,
-    `For the month of ${data.staff.salaryMonth}, the employee draws a gross monthly salary of ${data.staff.monthlySalary} (${formatSalaryInWords(data.staff.monthlySalary)}).`,
+    `For the month of ${data.staff.salaryMonth}, the employee draws a gross monthly salary of ${data.staff.monthlySalary} (${formatSalaryInWords(data.staff.salaryAmount ?? data.staff.monthlySalary)}).`,
   );
   writeParagraph(
     doc,
@@ -246,8 +249,10 @@ export async function generateVisitorPassPdf(data: VisitorPassData): Promise<Buf
   return finished;
 }
 
-function formatSalaryInWords(amountLabel: string): string {
-  const numeric = Number.parseFloat(amountLabel.replace(/[^0-9.]/g, ''));
+export function formatSalaryInWords(amount: number | string): string {
+  const numeric = typeof amount === 'number'
+    ? amount
+    : Number.parseFloat(amount.replace(/[^0-9.]/g, ''));
   if (Number.isNaN(numeric)) {
     return 'amount as stated above';
   }

@@ -18,7 +18,18 @@ import { ApiError } from '@/lib/api/client';
 import { listAuditLogs, type AuditLogRow } from '@/lib/audit/audit-client';
 
 function formatTimestamp(iso: string): string {
-  return iso.replace('T', ' ').slice(0, 19);
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(date);
 }
 
 export default function AuditLogPage() {

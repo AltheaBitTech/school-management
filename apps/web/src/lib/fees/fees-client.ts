@@ -152,6 +152,28 @@ export async function createFeeStructure(payload: {
   return response.data;
 }
 
+export interface FeeAssignableStudent {
+  id: string;
+  studentCode: string;
+  firstName: string;
+  lastName: string;
+  displayName?: string | null;
+}
+
+export async function listFeeAssignableStudents(params?: {
+  page?: number;
+  pageSize?: number;
+}): Promise<{ data: FeeAssignableStudent[]; meta: PaginationMeta }> {
+  const searchParams = new URLSearchParams();
+  if (params?.page) searchParams.set('page', String(params.page));
+  if (params?.pageSize) searchParams.set('pageSize', String(params.pageSize));
+  const query = searchParams.toString();
+  return apiClient.get<{ data: FeeAssignableStudent[]; meta: PaginationMeta }>(
+    `/fees/students${query ? `?${query}` : ''}`,
+    { auth: true },
+  );
+}
+
 export async function listStudentFees(params?: {
   page?: number;
   pageSize?: number;

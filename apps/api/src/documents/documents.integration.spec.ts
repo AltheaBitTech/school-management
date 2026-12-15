@@ -210,6 +210,7 @@ describeIfDatabase('Documents integration', () => {
       visitorsService,
       filesService,
       documentNotificationService as never,
+      { record: async () => undefined } as never,
     );
     permissionsService = new PermissionsService(prisma as unknown as PrismaService);
     permissionsGuard = new PermissionsGuard(new Reflector(), permissionsService);
@@ -275,7 +276,16 @@ describeIfDatabase('Documents integration', () => {
   });
 
   it('rejects cross-tenant generated document lookup and download', async () => {
-    const generated = await documentsService.generateBonafide(orgAId, actorA, studentAId);
+    const generated = await documentsService.generateDocument(
+      orgAId,
+      actorA,
+      {
+        documentType: DocumentType.BONAFIDE_CERTIFICATE,
+        ownerId: studentAId,
+        regenerate: true,
+      },
+      { allowRegenerate: true },
+    );
 
     await expect(documentsService.findById(orgBId, generated.id)).rejects.toBeInstanceOf(
       NotFoundException,
@@ -311,6 +321,7 @@ describeIfDatabase('Documents integration', () => {
       visitorsService,
       failingFilesService,
       { notifyGenerated: jest.fn().mockResolvedValue(undefined) } as never,
+      { record: async () => undefined } as never,
     );
 
     const beforeCount = await prisma.generatedDocument.count({ where: { organizationId: orgAId } });

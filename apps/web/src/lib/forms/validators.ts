@@ -165,6 +165,28 @@ export function validateRequiredMaxLength(
   return undefined;
 }
 
+export function localDateToday(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+export function validateDateNotInFuture(
+  value: string,
+  label: string,
+  today = localDateToday(),
+): string | undefined {
+  const required = validateRequired(value, label);
+  if (required) {
+    return required;
+  }
+  if (value > today) {
+    return `${label} cannot be in the future`;
+  }
+  return undefined;
+}
+
 /** ISO date strings (YYYY-MM-DD). End must be on or after start. */
 export function validateDateRange(start: string, end: string): string | undefined {
   if (!start || !end) {

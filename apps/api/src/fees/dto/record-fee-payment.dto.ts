@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { FeePaymentMethod } from '@prisma/client';
-import { IsDateString, IsEnum, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
+import { FEE_DATE_PATTERN } from '../constants/fee.constants';
 
 export class RecordFeePaymentDto {
   @ApiProperty({ example: 10000 })
@@ -9,7 +10,7 @@ export class RecordFeePaymentDto {
   amount!: number;
 
   @ApiProperty({ example: '2026-05-01' })
-  @IsDateString()
+  @Matches(FEE_DATE_PATTERN, { message: 'Payment date must use YYYY-MM-DD format' })
   paymentDate!: string;
 
   @ApiProperty({ enum: FeePaymentMethod, example: FeePaymentMethod.CASH })

@@ -28,11 +28,10 @@ export function formatSalaryMonth(value: string): string {
 }
 
 export function formatCurrencyInr(amount: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
+  const formatted = new Intl.NumberFormat('en-IN', {
     maximumFractionDigits: 0,
   }).format(amount);
+  return `INR ${formatted}`;
 }
 
 export function shortDocumentReference(documentId: string): string {

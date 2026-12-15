@@ -7,12 +7,17 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Divider from '@mui/material/Divider';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
+import { ResponsiveTable } from '@/components/ui/AppTable';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { ApiError } from '@/lib/api/client';
@@ -130,14 +135,8 @@ export default function EventDetailPage() {
 
   const editable = event.status === 'DRAFT' || event.status === 'SCHEDULED';
   const participantOptions = participantType === 'STAFF' ? staff : students;
-  const participantName = (kind: EventParticipantType, id: string) => {
-    if (kind === 'STAFF') {
-      const member = staff.find((item) => item.id === id);
-      return member ? getStaffDisplayName(member) : id;
-    }
-    const student = students.find((item) => item.id === id);
-    return student ? getStudentDisplayName(student) : id;
-  };
+  const staffCount = event.participants.filter((participant) => participant.participantType === 'STAFF').length;
+  const studentCount = event.participants.filter((participant) => participant.participantType === 'STUDENT').length;
 
   return (
     <Stack spacing={3}>
@@ -161,9 +160,45 @@ export default function EventDetailPage() {
       <Stack spacing={1}><Typography><strong>When:</strong> {formatEventDateTime(event.startAt, organizationTimezone)} - {formatEventDateTime(event.endAt, organizationTimezone)}</Typography><Typography><strong>Venue:</strong> {event.venue.name}{event.venue.location ? `, ${event.venue.location}` : ''}</Typography><Typography><strong>Description:</strong> {event.description || 'No description.'}</Typography></Stack>
       <Divider />
       <Stack spacing={2}>
-        <Typography variant="h6">Participants</Typography>
+        <Typography variant="h6">
+          Participants ({event.participants.length})
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {studentCount} students, {staffCount} staff
+        </Typography>
         {canManageParticipants && editable && <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}><TextField select label="Type" value={participantType} onChange={(input) => { setParticipantType(input.target.value as EventParticipantType); setParticipantId(''); }} sx={{ minWidth: 140 }}><MenuItem value="STAFF">Staff</MenuItem><MenuItem value="STUDENT">Student</MenuItem></TextField><TextField select label="Participant" value={participantId} onChange={(input) => setParticipantId(input.target.value)} sx={{ minWidth: 260 }}><MenuItem value="">Select participant</MenuItem>{participantOptions.map((item) => <MenuItem key={item.id} value={item.id}>{participantType === 'STAFF' ? getStaffDisplayName(item as StaffMember) : getStudentDisplayName(item as Student)}</MenuItem>)}</TextField><Button variant="outlined" disabled={!participantId || isActing} onClick={() => void addParticipant()}>Add</Button></Stack>}
-        {event.participants.length === 0 ? <Typography color="text.secondary">No participants assigned.</Typography> : event.participants.map((participant) => <Stack key={participant.id} direction="row" justifyContent="space-between" alignItems="center"><Typography>{participant.participantType}: {participantName(participant.participantType, participant.participantId)}</Typography>{canManageParticipants && editable && <Button size="small" color="error" disabled={isActing} onClick={() => void removeParticipant(participant.id)}>Remove</Button>}</Stack>)}
+        {event.participants.length === 0 ? (
+          <Typography color="text.secondary">No participants assigned.</Typography>
+        ) : (
+          <ResponsiveTable size="small" aria-label="Event participants">
+            <TableHead>
+              <TableRow>
+                <TableCell>Name</TableCell>
+                <TableCell>Type</TableCell>
+                <TableCell>ID</TableCell>
+                <TableCell>Class / department</TableCell>
+                {canManageParticipants && editable ? <TableCell align="right">Actions</TableCell> : null}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {event.participants.map((participant) => (
+                <TableRow key={participant.id}>
+                  <TableCell>{participant.displayName || 'Unavailable'}</TableCell>
+                  <TableCell>{participant.participantType === 'STAFF' ? 'Staff' : 'Student'}</TableCell>
+                  <TableCell>{participant.participantCode || '—'}</TableCell>
+                  <TableCell>{participant.detail || '—'}</TableCell>
+                  {canManageParticipants && editable ? (
+                    <TableCell align="right">
+                      <Button size="small" color="error" disabled={isActing} onClick={() => void removeParticipant(participant.id)}>
+                        Remove
+                      </Button>
+                    </TableCell>
+                  ) : null}
+                </TableRow>
+              ))}
+            </TableBody>
+          </ResponsiveTable>
+        )}
       </Stack>
       <Button component={Link} href="/events" sx={{ alignSelf: 'flex-start' }}>Back to events</Button>
     </Stack>

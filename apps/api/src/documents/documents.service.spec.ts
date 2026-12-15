@@ -21,6 +21,7 @@ describe('DocumentsService.listGenerationSubjects', () => {
     {} as VisitorsService,
     {} as FilesService,
     {} as DocumentNotificationService,
+    { record: jest.fn() } as never,
   );
 
   beforeEach(() => {
