@@ -6,7 +6,7 @@
   "functions": {
     "api/index.ts": {
       "maxDuration": 120,
-      "includeFiles": "node_modules/.prisma/client/**,node_modules/pdfkit/**,node_modules/fontkit/**,dist/common/pdf/**,apps/api/dist/common/pdf/**"
+      "includeFiles": "node_modules/.prisma/client/**,node_modules/pdfkit/**,node_modules/fontkit/**,dist/common/pdf/**,apps/api/dist/common/pdf/**,dist/common/pdf/fonts/**,apps/api/dist/common/pdf/fonts/**"
     }
   },
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }]

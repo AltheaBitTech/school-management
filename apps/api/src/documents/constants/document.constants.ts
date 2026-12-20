@@ -27,26 +27,58 @@ function templateContent(documentType: DocumentType, title: string): string {
   });
 }
 
+/**
+ * Editable default bodies. `{{variable}}` placeholders are filled at generation
+ * and `**text**` prints in bold. An empty body makes the generator use its
+ * built-in structured layout (used for salary certificates, which include a table).
+ */
+export const DEFAULT_TEMPLATE_BODIES: Partial<Record<DocumentType, string>> = {
+  [DocumentType.BONAFIDE_CERTIFICATE]: [
+    'TO WHOMSOEVER IT MAY CONCERN',
+    'This is to certify that **{{student.name}}**, bearing Admission No. **{{student.admissionNumber}}**, is a bonafide student of **{{organization.name}}**{{student.classLine}} for the academic year **{{student.academicYear}}**.',
+    'This certificate is issued on {{generated.date}} at the request of the student for official purposes. We wish the student every success in future endeavours.',
+  ].join('\n\n'),
+  [DocumentType.CHARACTER_CERTIFICATE]: [
+    'TO WHOMSOEVER IT MAY CONCERN',
+    'This is to certify that **{{student.name}}**, Admission No. **{{student.admissionNumber}}**{{student.classLine}}, has been a student of **{{organization.name}}** and has demonstrated good character and conduct.',
+    'This certificate is issued on {{generated.date}} for official purposes. We wish the student success in all future endeavours.',
+  ].join('\n\n'),
+  [DocumentType.EXPERIENCE_LETTER]: [
+    'TO WHOMSOEVER IT MAY CONCERN',
+    'This is to certify that **{{staff.name}}** (Employee Code: **{{staff.employeeCode}}**) has been employed with **{{organization.name}}** as **{{staff.designation}}** in the {{staff.department}} department since **{{staff.joiningDate}}**.',
+    'During this tenure, {{staff.name}} performed the assigned duties with diligence and maintained professional conduct.',
+    'This certificate is issued on {{generated.date}} at the request of the employee for official purposes. We wish the employee every success in future endeavours.',
+  ].join('\n\n'),
+};
+
+function editableTemplateContent(documentType: DocumentType, title: string): string {
+  const body = DEFAULT_TEMPLATE_BODIES[documentType];
+  if (!body) {
+    return templateContent(documentType, title);
+  }
+  return JSON.stringify({ documentType, title, body });
+}
+
 export const DOCUMENT_TEMPLATE_DEFINITIONS: Record<DocumentType, DocumentTemplateDefinition> = {
   [DocumentType.BONAFIDE_CERTIFICATE]: {
     name: 'Bonafide Certificate',
-    content: templateContent(DocumentType.BONAFIDE_CERTIFICATE, 'Bonafide Certificate'),
-    version: 2,
+    content: editableTemplateContent(DocumentType.BONAFIDE_CERTIFICATE, 'Bonafide Certificate'),
+    version: 3,
   },
   [DocumentType.CHARACTER_CERTIFICATE]: {
     name: 'Character Certificate',
-    content: templateContent(DocumentType.CHARACTER_CERTIFICATE, 'Character Certificate'),
-    version: 1,
+    content: editableTemplateContent(DocumentType.CHARACTER_CERTIFICATE, 'Character Certificate'),
+    version: 2,
   },
   [DocumentType.EXPERIENCE_LETTER]: {
     name: 'Experience Letter',
-    content: templateContent(DocumentType.EXPERIENCE_LETTER, 'Experience Letter'),
-    version: 1,
+    content: editableTemplateContent(DocumentType.EXPERIENCE_LETTER, 'Experience Letter'),
+    version: 2,
   },
   [DocumentType.SALARY_CERTIFICATE]: {
     name: 'Salary Certificate',
     content: templateContent(DocumentType.SALARY_CERTIFICATE, 'Salary Certificate'),
-    version: 1,
+    version: 2,
   },
   [DocumentType.VISITOR_PASS]: {
     name: 'Visitor Pass',
@@ -73,6 +105,9 @@ export const ALLOWED_TEMPLATE_VARIABLES = [
   'student.admissionNumber',
   'student.class',
   'student.classLine',
+  'student.rollNumber',
+  'student.guardianName',
+  'student.academicYear',
   'organization.name',
   'organization.code',
   'generated.date',
@@ -83,8 +118,11 @@ export const ALLOWED_TEMPLATE_VARIABLES = [
   'staff.joiningDate',
   'salary.amount',
   'salary.amountWords',
+  'salary.annualAmount',
   'purpose',
+  'purpose.clause',
   'employment.period',
+  'employment.tenure',
 ] as const;
 
 export function resolveDocumentOwnerType(documentType: DocumentType): DocumentOwnerType {

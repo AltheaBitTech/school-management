@@ -1,4 +1,5 @@
 import { Organization, OrganizationSettings } from '@prisma/client';
+import { hasUnicodeFonts } from '../../common/pdf/pdf-fonts';
 
 export function formatDocumentDate(value: Date): string {
   return value.toLocaleDateString('en-IN', {
@@ -31,7 +32,7 @@ export function formatCurrencyInr(amount: number): string {
   const formatted = new Intl.NumberFormat('en-IN', {
     maximumFractionDigits: 0,
   }).format(amount);
-  return `INR ${formatted}`;
+  return hasUnicodeFonts() ? `₹${formatted}` : `INR ${formatted}`;
 }
 
 export function shortDocumentReference(documentId: string): string {

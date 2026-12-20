@@ -1,16 +1,34 @@
 import {
   bufferFromDocument,
+  buildQrPng,
+  closeLetterPage,
   createA4Document,
-  drawCenteredTitle,
-  drawSignatureBlock,
-  drawStandardFooter,
-  drawStandardHeader,
+  createCustomDocument,
+  DEFAULT_ACCENT,
+  drawAmountTable,
+  drawImageSafely,
+  drawKeyValueTable,
+  drawLetterhead,
+  drawRefDateLine,
+  drawTitle,
+  drawVerificationFooter,
+  drawWatermark,
+  fontsOf,
+  openLetterPage,
+  PDF_CONTENT_WIDTH,
   PDF_MARGIN,
+  PDF_PAGE_WIDTH,
+  resolveAccent,
   writeParagraph,
+  writeRichParagraph,
+  writeTemplateBody,
+  type PdfDocument,
+  type TextRun,
 } from './pdf-layout.util';
 import type {
   BonafideData,
   CharacterData,
+  CommonDocumentData,
   ExperienceData,
   IdCardData,
   SalaryData,
@@ -27,9 +45,32 @@ export interface PdfContent {
 export async function generatePdfBuffer(content: PdfContent): Promise<Buffer> {
   const doc = createA4Document();
   const finished = bufferFromDocument(doc);
-  doc.fontSize(20).text(content.title, { align: 'center' });
+  const fonts = fontsOf(doc);
+  doc.font(fonts.bold).fontSize(20).text(content.title, { align: 'center' });
   doc.moveDown(2);
-  doc.fontSize(12).text(content.body, { align: 'justify' });
+  doc.font(fonts.regular).fontSize(12).text(content.body, { align: 'justify' });
+  doc.end();
+  return finished;
+}
+
+const b = (text: string): TextRun => ({ text, bold: true });
+
+function unitPhrase(data: CommonDocumentData, unit?: string, subUnit?: string): string {
+  if (!unit) return '';
+  const unitLabel = data.unitLabel ?? 'Class';
+  const subUnitLabel = data.subUnitLabel ?? 'Section';
+  return subUnit ? `${unitLabel} ${unit}, ${subUnitLabel} ${subUnit}` : `${unitLabel} ${unit}`;
+}
+
+function purposeSentence(purpose: string | undefined, date: string): string {
+  const trimmed = purpose?.trim();
+  return trimmed
+    ? `This certificate is issued on ${date} for the purpose of ${trimmed.replace(/\.$/, '')}.`
+    : `This certificate is issued on ${date} at the request of the applicant for official purposes.`;
+}
+
+async function finishLetter(doc: PdfDocument, data: CommonDocumentData, finished: Promise<Buffer>): Promise<Buffer> {
+  await closeLetterPage(doc, data);
   doc.end();
   return finished;
 }
@@ -37,217 +78,423 @@ export async function generatePdfBuffer(content: PdfContent): Promise<Buffer> {
 export async function generateBonafidePdf(data: BonafideData): Promise<Buffer> {
   const doc = createA4Document();
   const finished = bufferFromDocument(doc);
-
-  drawStandardHeader(doc, data);
-  drawCenteredTitle(doc, data.heading?.trim() || 'Bonafide Certificate');
+  openLetterPage(doc, data, 'Bonafide Certificate');
 
   if (data.body?.trim()) {
-    writeParagraph(doc, data.body.trim());
-    drawSignatureBlock(doc, data.organization.name);
-    drawStandardFooter(doc, data);
-    doc.end();
-    return finished;
+    writeTemplateBody(doc, data.body.trim());
+    return finishLetter(doc, data, finished);
   }
 
-  writeParagraph(doc, 'To Whom It May Concern,');
-  writeParagraph(
-    doc,
-    `This is to certify that ${data.student.name}, bearing Admission No. ${data.student.admissionNumber}, is a bonafide student of ${data.organization.name}.`,
-  );
+  const student = data.student;
+  writeParagraph(doc, 'TO WHOMSOEVER IT MAY CONCERN');
+  const guardian = student.guardianName?.trim();
+  writeRichParagraph(doc, [
+    'This is to certify that ',
+    b(student.name),
+    guardian ? ', son / daughter of ' : '',
+    guardian ? b(guardian) : '',
+    ', bearing Admission No. ',
+    b(student.admissionNumber),
+    student.rollNumber?.trim() ? ' and Roll No. ' : '',
+    student.rollNumber?.trim() ? b(student.rollNumber.trim()) : '',
+    ', is a bonafide student of ',
+    b(data.organization.name),
+    '.',
+  ]);
 
-  if (data.student.class) {
-    const sectionPart = data.student.section ? ` ${data.student.section}` : '';
-    const yearPart = data.student.academicYear ? `, Academic Year ${data.student.academicYear}` : '';
-    writeParagraph(
-      doc,
-      `The student is currently studying in ${data.unitLabel ?? 'Class'} ${data.student.class}${sectionPart}${yearPart}.`,
-    );
+  const placement = unitPhrase(data, student.class, student.section);
+  if (placement) {
+    writeRichParagraph(doc, [
+      'The student is currently studying in ',
+      b(placement),
+      student.academicYear ? ' during the academic year ' : '',
+      student.academicYear ? b(student.academicYear) : '',
+      '.',
+    ]);
   }
 
-  const purpose = data.purpose?.trim() || 'official purposes';
-  writeParagraph(
-    doc,
-    `This certificate is issued on ${data.generatedDate} for the purpose of ${purpose}.`,
-  );
-
-  drawSignatureBlock(doc, data.organization.name);
-  drawStandardFooter(doc, data);
-  doc.end();
-  return finished;
+  writeParagraph(doc, purposeSentence(data.purpose, data.generatedDate));
+  writeParagraph(doc, 'We wish the student every success in future endeavours.');
+  return finishLetter(doc, data, finished);
 }
 
 export async function generateCharacterCertificatePdf(data: CharacterData): Promise<Buffer> {
   const doc = createA4Document();
   const finished = bufferFromDocument(doc);
+  openLetterPage(doc, data, 'Character Certificate');
 
-  drawStandardHeader(doc, data);
-  drawCenteredTitle(doc, data.heading?.trim() || 'Character Certificate');
   if (data.body?.trim()) {
-    writeParagraph(doc, data.body.trim());
-    drawSignatureBlock(doc, data.organization.name);
-    drawStandardFooter(doc, data);
-    doc.end();
-    return finished;
+    writeTemplateBody(doc, data.body.trim());
+    return finishLetter(doc, data, finished);
   }
 
-  writeParagraph(doc, 'To Whom It May Concern,');
-  const classPart = data.student.class ? ` of ${data.unitLabel ?? 'Class'} ${data.student.class}` : '';
-  const attendancePart = data.student.attendancePercentage
-    ? ` The student maintained ${data.student.attendancePercentage} attendance during the academic period.`
-    : '';
+  const student = data.student;
+  writeParagraph(doc, 'TO WHOMSOEVER IT MAY CONCERN');
+  const guardian = student.guardianName?.trim();
+  writeRichParagraph(doc, [
+    'This is to certify that ',
+    b(student.name),
+    guardian ? ', son / daughter of ' : '',
+    guardian ? b(guardian) : '',
+    ', Admission No. ',
+    b(student.admissionNumber),
+    student.class ? `, of ${data.unitLabel ?? 'Class'} ` : '',
+    student.class ? b(student.class) : '',
+    ', has been a student of ',
+    b(data.organization.name),
+    student.academicYear ? ' during the academic year ' : '',
+    student.academicYear ? b(student.academicYear) : '',
+    '. During this period the student has demonstrated ',
+    b(student.conduct.toLowerCase()),
+    ' character and conduct.',
+  ]);
 
-  writeParagraph(
-    doc,
-    `This is to certify that ${data.student.name}, Admission No. ${data.student.admissionNumber}${classPart}, has been a student of ${data.organization.name} and has demonstrated ${data.student.conduct} character and conduct.${attendancePart}`,
-  );
+  if (student.attendancePercentage) {
+    writeRichParagraph(doc, [
+      'The student maintained an attendance of ',
+      b(student.attendancePercentage),
+      ' during the academic period.',
+    ]);
+  }
 
-  const purpose = data.purpose?.trim() || 'official purposes';
-  writeParagraph(
-    doc,
-    `This certificate is issued on ${data.generatedDate} for ${purpose}. We wish the student success in future endeavors.`,
-  );
-
-  drawSignatureBlock(doc, data.organization.name);
-  drawStandardFooter(doc, data);
-  doc.end();
-  return finished;
+  writeParagraph(doc, purposeSentence(data.purpose, data.generatedDate));
+  writeParagraph(doc, 'We wish the student success in all future endeavours.');
+  return finishLetter(doc, data, finished);
 }
 
 export async function generateExperienceLetterPdf(data: ExperienceData): Promise<Buffer> {
   const doc = createA4Document();
   const finished = bufferFromDocument(doc);
+  openLetterPage(doc, data, 'Experience Certificate');
 
-  drawStandardHeader(doc, data);
-  drawCenteredTitle(doc, data.heading?.trim() || 'Experience Letter');
   if (data.body?.trim()) {
-    writeParagraph(doc, data.body.trim());
-    drawSignatureBlock(doc, data.organization.name);
-    drawStandardFooter(doc, data);
-    doc.end();
-    return finished;
+    writeTemplateBody(doc, data.body.trim());
+    return finishLetter(doc, data, finished);
   }
 
-  writeParagraph(doc, 'To Whom It May Concern,');
-  const periodEnd = data.staff.leavingDate ?? 'present';
-  writeParagraph(
-    doc,
-    `This is to certify that ${data.staff.name} (Employee Code: ${data.staff.employeeCode}) was employed with ${data.organization.name} as ${data.staff.designation} in the ${data.staff.department} department from ${data.staff.joiningDate} to ${periodEnd}.`,
-  );
+  const staff = data.staff;
+  const periodEnd = staff.leavingDate ?? 'the present date';
+  writeParagraph(doc, 'TO WHOMSOEVER IT MAY CONCERN');
+  writeRichParagraph(doc, [
+    'This is to certify that ',
+    b(staff.name),
+    ' (Employee Code: ',
+    b(staff.employeeCode),
+    ') was employed with ',
+    b(data.organization.name),
+    ' as ',
+    b(staff.designation),
+    ' in the ',
+    b(staff.department),
+    ' department from ',
+    b(staff.joiningDate),
+    ' to ',
+    b(periodEnd),
+    staff.tenure ? ', a total tenure of ' : '',
+    staff.tenure ? b(staff.tenure) : '',
+    '.',
+  ]);
 
   if (data.relievingReason?.trim()) {
-    writeParagraph(doc, `Reason for separation: ${data.relievingReason.trim()}.`);
+    writeRichParagraph(doc, ['Reason for leaving: ', b(data.relievingReason.trim()), '.']);
   }
 
+  writeRichParagraph(doc, [
+    'During this tenure, ',
+    b(staff.name),
+    ' performed the assigned duties with diligence and maintained professional conduct. We found the employee to be sincere, hardworking and dedicated.',
+  ]);
   writeParagraph(
     doc,
-    `During this tenure, ${data.staff.name} performed assigned duties with diligence and maintained professional conduct. We appreciate the contributions made to our institution.`,
+    `This certificate is issued on ${data.generatedDate} at the request of the employee for official purposes. We wish the employee every success in future endeavours.`,
   );
-  writeParagraph(
-    doc,
-    `This letter is issued on ${data.generatedDate} at the request of the employee for official purposes.`,
-  );
-
-  drawSignatureBlock(doc, data.organization.name);
-  drawStandardFooter(doc, data);
-  doc.end();
-  return finished;
+  return finishLetter(doc, data, finished);
 }
 
 export async function generateSalaryCertificatePdf(data: SalaryData): Promise<Buffer> {
   const doc = createA4Document();
   const finished = bufferFromDocument(doc);
+  openLetterPage(doc, data, 'Salary Certificate');
 
-  drawStandardHeader(doc, data);
-  drawCenteredTitle(doc, data.heading?.trim() || 'Salary Certificate');
   if (data.body?.trim()) {
-    writeParagraph(doc, data.body.trim());
-    drawSignatureBlock(doc, data.organization.name);
-    drawStandardFooter(doc, data);
-    doc.end();
-    return finished;
+    writeTemplateBody(doc, data.body.trim());
+    return finishLetter(doc, data, finished);
   }
 
-  writeParagraph(doc, 'To Whom It May Concern,');
-  const purpose = data.purpose?.trim() || 'official purposes';
-  const joiningLine = data.staff.joiningDate
-    ? ` The employee joined on ${data.staff.joiningDate}.`
-    : '';
-  writeParagraph(
-    doc,
-    `This is to certify that ${data.staff.name} (Employee Code: ${data.staff.employeeCode}) is employed with ${data.organization.name} as ${data.staff.designation} in the ${data.staff.department} department.${joiningLine}`,
-  );
-  writeParagraph(
-    doc,
-    `For the month of ${data.staff.salaryMonth}, the employee draws a gross monthly salary of ${data.staff.monthlySalary} (${formatSalaryInWords(data.staff.salaryAmount ?? data.staff.monthlySalary)}).`,
-  );
-  writeParagraph(
-    doc,
-    `This certificate is issued on ${data.generatedDate} for ${purpose}.`,
-  );
+  const staff = data.staff;
+  writeParagraph(doc, 'TO WHOMSOEVER IT MAY CONCERN');
+  writeRichParagraph(doc, [
+    'This is to certify that ',
+    b(staff.name),
+    ' (Employee Code: ',
+    b(staff.employeeCode),
+    ') is employed with ',
+    b(data.organization.name),
+    ' as ',
+    b(staff.designation),
+    ' in the ',
+    b(staff.department),
+    ' department',
+    staff.joiningDate ? ' since ' : '',
+    staff.joiningDate ? b(staff.joiningDate) : '',
+    '.',
+  ]);
 
-  drawSignatureBlock(doc, data.organization.name);
-  drawStandardFooter(doc, data);
-  doc.end();
-  return finished;
+  const amount = staff.salaryAmount;
+  const words = formatSalaryInWords(amount ?? staff.monthlySalary);
+  writeRichParagraph(doc, [
+    `For the month of ${staff.salaryMonth}, the employee draws a gross monthly salary as detailed below:`,
+  ]);
+
+  const rows = [{ label: `Gross monthly salary (${staff.salaryMonth})`, amount: staff.monthlySalary }];
+  if (staff.annualAmount) {
+    rows.push({ label: 'Gross annual salary', amount: staff.annualAmount });
+  }
+  drawAmountTable(doc, rows, ['Particulars', 'Amount']);
+
+  writeRichParagraph(doc, ['Gross monthly salary in words: ', b(words), '.']);
+  writeParagraph(doc, purposeSentence(data.purpose, data.generatedDate));
+  return finishLetter(doc, data, finished);
+}
+
+// ---------------------------------------------------------------------------
+// Visitor pass and badge
+// ---------------------------------------------------------------------------
+
+async function visitorQr(data: VisitorPassData): Promise<Buffer | null> {
+  const payload = data.visitor.qrPayload ?? `CAMPUSOPS-VISITOR-${data.visitor.visitorId}`;
+  return buildQrPng(payload, 320);
 }
 
 export async function generateVisitorPassPdf(data: VisitorPassData): Promise<Buffer> {
   const doc = createA4Document();
   const finished = bufferFromDocument(doc);
+  const fonts = fontsOf(doc);
+  const accent = resolveAccent(data);
+  const visitor = data.visitor;
 
-  const pageWidth = 595.28;
-  const cardTop = PDF_MARGIN + 40;
-  const innerWidth = pageWidth - PDF_MARGIN * 2;
+  const cardX = PDF_MARGIN;
+  const cardY = PDF_MARGIN;
+  const cardW = PDF_CONTENT_WIDTH;
+  const cardH = 470;
 
-  doc.rect(PDF_MARGIN, cardTop, innerWidth, 420).strokeColor('#1565C0').lineWidth(2).stroke();
+  // Header band
+  doc.rect(cardX, cardY, cardW, 92).fill(accent);
+  const hasLogo = drawImageSafely(doc, data.logo, cardX + 18, cardY + 18, { fit: [56, 56] });
+  const headLeft = hasLogo ? cardX + 88 : cardX + 18;
+  doc.font(fonts.bold).fontSize(17).fillColor('#FFFFFF');
+  doc.text(data.organization.name, headLeft, cardY + 20, { width: cardX + cardW - headLeft - 18, lineBreak: false });
+  doc.font(fonts.regular).fontSize(9.5).fillColor('#E3E8F0');
+  const sub = [data.organization.address, data.organization.city, data.organization.phone].filter(Boolean).join('  ·  ');
+  if (sub) doc.text(sub, headLeft, cardY + 44, { width: cardX + cardW - headLeft - 18, lineBreak: false });
+  doc.font(fonts.bold).fontSize(11).fillColor('#FFFFFF');
+  doc.text('VISITOR PASS', headLeft, cardY + 62, { width: cardX + cardW - headLeft - 18, characterSpacing: 1.2, lineBreak: false });
 
-  doc.font('Helvetica-Bold').fontSize(22).fillColor('#1565C0');
-  doc.text('VISITOR PASS', PDF_MARGIN, cardTop + 24, { width: innerWidth, align: 'center' });
+  // Pass id strip
+  doc.rect(cardX, cardY + 92, cardW, 30).fill('#EEF2F8');
+  doc.font(fonts.bold).fontSize(12).fillColor(accent);
+  doc.text(visitor.visitorId, cardX, cardY + 100, { width: cardW, align: 'center', lineBreak: false });
 
-  doc.fillColor('#000000').fontSize(20).font('Helvetica-Bold');
-  doc.text(data.visitor.name, PDF_MARGIN + 24, cardTop + 70, {
-    width: innerWidth - 48,
-    align: 'center',
-  });
+  // Body
+  const bodyTop = cardY + 140;
+  let textLeft = cardX + 20;
+  if (visitor.photo && drawImageSafely(doc, visitor.photo, cardX + 20, bodyTop, { fit: [84, 100] })) {
+    doc.rect(cardX + 20, bodyTop, 84, 100).strokeColor('#C9CED6').stroke();
+    textLeft = cardX + 120;
+  }
+  doc.font(fonts.bold).fontSize(18).fillColor('#1a1a1a');
+  doc.text(visitor.name, textLeft, bodyTop, { width: cardX + cardW - textLeft - 150 });
 
-  doc.font('Helvetica').fontSize(11);
-  const colWidth = (innerWidth - 48) / 2;
-  const leftX = PDF_MARGIN + 24;
-  const rightX = leftX + colWidth + 8;
-  let rowY = cardTop + 120;
+  const rows: Array<[string, string]> = [
+    ['Host', visitor.host],
+    ['Purpose', visitor.purpose],
+    ['Mobile', visitor.mobile],
+    ['Check-in', visitor.checkInTime],
+  ];
+  if (visitor.organization) rows.push(['Organisation', visitor.organization]);
+  if (visitor.vehicleNumber) rows.push(['Vehicle', visitor.vehicleNumber]);
 
-  const row = (label: string, value: string, x: number, y: number) => {
-    doc.font('Helvetica-Bold').fontSize(9).fillColor('#666666').text(label, x, y, { width: colWidth });
-    doc.font('Helvetica').fontSize(11).fillColor('#000000').text(value, x, y + 14, { width: colWidth });
-  };
-
-  row('Host', data.visitor.host, leftX, rowY);
-  row('Purpose', data.visitor.purpose, rightX, rowY);
-  rowY += 52;
-  row('Check-in', data.visitor.checkInTime, leftX, rowY);
-  row('Mobile', data.visitor.mobile, rightX, rowY);
-  rowY += 52;
-
-  if (data.visitor.organization) {
-    row('Organization', data.visitor.organization, leftX, rowY);
-    rowY += 52;
+  let y = Math.max(doc.y + 8, bodyTop + 30);
+  for (const [label, value] of rows) {
+    doc.font(fonts.bold).fontSize(9.5).fillColor('#4a4a4a').text(label, textLeft, y, { width: 80, lineBreak: false });
+    doc.font(fonts.regular).fontSize(10.5).fillColor('#1a1a1a').text(value, textLeft + 84, y - 1, {
+      width: cardX + cardW - textLeft - 84 - 150,
+    });
+    y = Math.max(y + 20, doc.y + 6);
   }
 
-  doc.font('Helvetica-Bold').fontSize(10).fillColor('#C62828');
-  doc.text(`Valid until: ${data.visitor.validUntil}`, leftX, rowY, { width: innerWidth - 48 });
+  const qr = await visitorQr(data);
+  if (qr) {
+    drawImageSafely(doc, qr, cardX + cardW - 140, bodyTop, { fit: [120, 120] });
+    doc.font(fonts.regular).fontSize(7.5).fillColor('#4a4a4a');
+    doc.text('Scan at reception on exit', cardX + cardW - 140, bodyTop + 124, { width: 120, align: 'center' });
+  }
 
-  doc.font('Helvetica').fontSize(10).fillColor('#333333');
-  doc.text(`Visitor ID: ${data.visitor.visitorId}`, leftX, rowY + 24, { width: innerWidth - 48 });
-  doc.text('Present this pass at reception on exit.', leftX, rowY + 44, {
-    width: innerWidth - 48,
+  // Footer band
+  const footY = cardY + cardH - 56;
+  doc.rect(cardX, footY, cardW, 56).fill('#F5F7FA');
+  doc.font(fonts.bold).fontSize(10.5).fillColor('#B71C1C');
+  doc.text(`Valid until ${visitor.validUntil}`, cardX, footY + 12, { width: cardW, align: 'center', lineBreak: false });
+  doc.font(fonts.regular).fontSize(8.5).fillColor('#4a4a4a');
+  doc.text('Please wear this pass while on campus and return it at reception on exit.', cardX, footY + 30, {
+    width: cardW,
     align: 'center',
+    lineBreak: false,
   });
 
-  doc.y = cardTop + 440;
-  drawStandardFooter(doc, data);
+  doc.rect(cardX, cardY, cardW, cardH).lineWidth(1.2).strokeColor(accent).stroke();
+  doc.lineWidth(1);
+
+  doc.font(fonts.regular).fontSize(8).fillColor('#4a4a4a');
+  doc.text(`Issued ${data.generatedDate}  ·  ${data.organization.name}`, cardX, cardY + cardH + 12, {
+    width: cardW,
+    align: 'center',
+  });
   doc.end();
   return finished;
 }
+
+/** CR80-proportion badge (about 3.4 x 2.2 in) drawn on an A4 sheet with a cut guide. */
+export async function generateVisitorBadgePdf(data: VisitorPassData): Promise<Buffer> {
+  const doc = createA4Document();
+  const finished = bufferFromDocument(doc);
+  const fonts = fontsOf(doc);
+  const accent = resolveAccent(data);
+  const visitor = data.visitor;
+
+  const w = 260;
+  const h = 380;
+  const x = (PDF_PAGE_WIDTH - w) / 2;
+  const y = PDF_MARGIN + 20;
+
+  doc.rect(x, y, w, h).fill('#FFFFFF');
+  doc.rect(x, y, w, 64).fill(accent);
+  const hasLogo = drawImageSafely(doc, data.logo, x + 12, y + 12, { fit: [40, 40] });
+  const headLeft = hasLogo ? x + 60 : x + 12;
+  doc.font(fonts.bold).fontSize(11).fillColor('#FFFFFF');
+  doc.text(data.organization.name, headLeft, y + 14, { width: x + w - headLeft - 12 });
+  doc.font(fonts.bold).fontSize(9).fillColor('#E3E8F0');
+  doc.text('VISITOR', headLeft, Math.max(doc.y + 2, y + 40), { width: x + w - headLeft - 12, characterSpacing: 1.5, lineBreak: false });
+
+  const photoTop = y + 78;
+  if (visitor.photo && drawImageSafely(doc, visitor.photo, x + (w - 84) / 2, photoTop, { fit: [84, 96] })) {
+    doc.rect(x + (w - 84) / 2, photoTop, 84, 96).strokeColor('#C9CED6').stroke();
+  } else {
+    doc.rect(x + (w - 84) / 2, photoTop, 84, 96).fill('#EEF1F6');
+    doc.font(fonts.regular).fontSize(8).fillColor('#4a4a4a');
+    doc.text('No photo', x + (w - 84) / 2, photoTop + 44, { width: 84, align: 'center', lineBreak: false });
+  }
+
+  doc.font(fonts.bold).fontSize(14).fillColor('#1a1a1a');
+  doc.text(visitor.name, x + 12, photoTop + 104, { width: w - 24, align: 'center' });
+  doc.font(fonts.regular).fontSize(9).fillColor('#4a4a4a');
+  doc.text(visitor.visitorId, x + 12, doc.y + 2, { width: w - 24, align: 'center' });
+  doc.text(`Host: ${visitor.host}`, x + 12, doc.y + 2, { width: w - 24, align: 'center' });
+
+  const qr = await visitorQr(data);
+  const qrTop = y + h - 118;
+  if (qr) drawImageSafely(doc, qr, x + (w - 76) / 2, qrTop, { fit: [76, 76] });
+
+  doc.rect(x, y + h - 30, w, 30).fill(accent);
+  doc.font(fonts.bold).fontSize(8.5).fillColor('#FFFFFF');
+  doc.text(`Valid until ${visitor.validUntil}`, x, y + h - 20, { width: w, align: 'center', lineBreak: false });
+
+  doc.rect(x, y, w, h).lineWidth(1).dash(3, { space: 2 }).strokeColor('#9AA3B2').stroke().undash();
+  doc.font(fonts.regular).fontSize(7.5).fillColor('#4a4a4a');
+  doc.text('Cut along the dashed line', x, y + h + 8, { width: w, align: 'center' });
+  doc.end();
+  return finished;
+}
+
+// ---------------------------------------------------------------------------
+// ID cards (CR80: 242.6 x 153 pt)
+// ---------------------------------------------------------------------------
+
+export async function generateIdCardPdf(data: IdCardData): Promise<Buffer> {
+  const doc = createCustomDocument([242.6, 153], 0);
+  const finished = bufferFromDocument(doc);
+  const fonts = fontsOf(doc);
+  const accent = data.branding?.accentColor && /^#[0-9a-fA-F]{6}$/.test(data.branding.accentColor)
+    ? data.branding.accentColor
+    : DEFAULT_ACCENT;
+  const W = 242.6;
+  const H = 153;
+
+  // Header band
+  doc.rect(0, 0, W, 34).fill(accent);
+  const hasLogo = drawImageSafely(doc, data.logo, 8, 5, { fit: [24, 24] });
+  const headLeft = hasLogo ? 38 : 10;
+  doc.font(fonts.bold).fontSize(8.5).fillColor('#FFFFFF');
+  doc.text(data.organization.name, headLeft, 7, { width: W - headLeft - 8, lineBreak: false, ellipsis: true });
+  doc.font(fonts.regular).fontSize(6.5).fillColor('#E3E8F0');
+  doc.text(data.kind === 'student' ? 'STUDENT IDENTITY CARD' : 'STAFF IDENTITY CARD', headLeft, 19, {
+    width: W - headLeft - 8,
+    characterSpacing: 0.6,
+    lineBreak: false,
+  });
+
+  // Photo box
+  const showPhoto = data.layout?.showPhoto !== false;
+  const photoX = 10;
+  const photoY = 42;
+  const photoW = 52;
+  const photoH = 64;
+  if (showPhoto) {
+    if (!(data.photo && drawImageSafely(doc, data.photo, photoX, photoY, { fit: [photoW, photoH] }))) {
+      doc.rect(photoX, photoY, photoW, photoH).fill('#EEF1F6');
+      doc.font(fonts.regular).fontSize(6).fillColor('#4a4a4a');
+      doc.text('Photo', photoX, photoY + photoH / 2 - 3, { width: photoW, align: 'center', lineBreak: false });
+    }
+    doc.rect(photoX, photoY, photoW, photoH).lineWidth(0.6).strokeColor('#C9CED6').stroke();
+  }
+
+  // Details
+  const textX = showPhoto ? photoX + photoW + 8 : 10;
+  const textW = W - textX - 8;
+  doc.font(fonts.bold).fontSize(10).fillColor('#1a1a1a');
+  doc.text(data.person.name, textX, photoY, { width: textW, lineBreak: false, ellipsis: true });
+
+  const rows: Array<[string, string]> = [];
+  if (data.layout?.showCode !== false) {
+    rows.push([data.kind === 'student' ? 'Adm. No.' : 'Emp. Code', data.person.code]);
+  }
+  if (data.person.line2) rows.push([data.kind === 'student' ? (data.unitLabel ?? 'Class') : 'Designation', data.person.line2]);
+  if (data.person.line3) rows.push([data.kind === 'student' ? 'Year' : 'Department', data.person.line3]);
+  for (const detail of data.person.details ?? []) rows.push(detail);
+
+  let y = photoY + 15;
+  for (const [label, value] of rows.slice(0, 5)) {
+    doc.font(fonts.regular).fontSize(6.5).fillColor('#4a4a4a').text(label, textX, y + 0.5, { width: 44, lineBreak: false });
+    doc.font(fonts.bold).fontSize(7).fillColor('#1a1a1a').text(value, textX + 46, y, {
+      width: textW - 46,
+      lineBreak: false,
+      ellipsis: true,
+    });
+    y += 10;
+  }
+
+  // QR (verification or card id)
+  if (data.verificationUrl) {
+    const qr = await buildQrPng(data.verificationUrl, 120);
+    if (qr) drawImageSafely(doc, qr, W - 40, H - 58, { fit: [32, 32] });
+  }
+
+  // Footer band
+  doc.rect(0, H - 20, W, 20).fill(accent);
+  doc.font(fonts.regular).fontSize(6).fillColor('#FFFFFF');
+  const contact = [data.organization.phone, data.organization.email].filter(Boolean).join('  ·  ');
+  const footer = data.layout?.footerLine?.trim()
+    || [data.person.validUntil ? `Valid: ${data.person.validUntil}` : `Issued ${data.generatedDate}`, contact]
+      .filter(Boolean)
+      .join('  ·  ');
+  doc.text(footer, 8, H - 13.5, { width: W - 16, lineBreak: false, ellipsis: true });
+  doc.end();
+  return finished;
+}
+
+// ---------------------------------------------------------------------------
+// Number to words (Indian system)
+// ---------------------------------------------------------------------------
 
 export function formatSalaryInWords(amount: number | string): string {
   const numeric = typeof amount === 'number'
@@ -319,51 +566,4 @@ function numberToWordsIndian(value: number): string {
   return segments.join(' ');
 }
 
-export async function generateIdCardPdf(data: IdCardData): Promise<Buffer> {
-  const doc = new (await import('pdfkit')).default({
-    size: [242.6, 153],
-    margin: 12,
-  });
-  const finished = bufferFromDocument(doc);
-  const title = data.kind === 'student' ? 'STUDENT ID' : 'STAFF ID';
-
-  if (data.logo && data.logo.length > 0) {
-    try {
-      doc.image(data.logo, 12, 10, { fit: [22, 22] });
-    } catch {
-      // Logo is optional on the card.
-    }
-  }
-
-  doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f2044');
-  doc.text(data.organization.name, 40, 12, { width: 190, align: 'left' });
-  doc.font('Helvetica').fontSize(7).fillColor('#666666');
-  doc.text(title, 40, 24, { width: 190 });
-
-  doc.moveTo(12, 40).lineTo(230, 40).strokeColor('#CCCCCC').stroke();
-  doc.fillColor('#000000').font('Helvetica-Bold').fontSize(12);
-  doc.text(data.person.name, 12, 48, { width: 218 });
-  const showCode = data.layout?.showCode !== false;
-  doc.font('Helvetica').fontSize(9);
-  if (showCode) {
-    doc.text(data.person.code, 12, 66, { width: 218 });
-  }
-  if (data.person.line2) {
-    doc.text(data.person.line2, 12, 80, { width: 218 });
-  }
-  if (data.person.line3) {
-    doc.text(data.person.line3, 12, 94, { width: 218 });
-  }
-  if (data.layout?.showPhoto && data.photo && data.photo.length > 0) {
-    try {
-      doc.image(data.photo, 188, 48, { fit: [36, 44] });
-    } catch {
-      // Portrait is optional.
-    }
-  }
-  doc.fontSize(7).fillColor('#666666');
-  const footer = data.layout?.footerLine?.trim() || `Issued ${data.generatedDate} · ${data.documentId}`;
-  doc.text(footer, 12, 128, { width: 218 });
-  doc.end();
-  return finished;
-}
+export { drawLetterhead, drawRefDateLine, drawTitle, drawVerificationFooter, drawWatermark, drawKeyValueTable };

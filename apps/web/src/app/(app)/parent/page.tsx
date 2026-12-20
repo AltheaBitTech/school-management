@@ -45,15 +45,16 @@ function formatChildTransport(assignment: ChildTransport | null | 'unavailable' 
     return 'No transport assignment.';
   }
 
-  const parts = [`Route ${assignment.routeName}`, `Stop ${assignment.stopName}`];
+  const routeName = assignment.routeName.replace(/\s+route$/i, '').trim() || assignment.routeName;
+  const parts = [`Route: ${routeName}`, `Stop: ${assignment.stopName}`];
   if (assignment.pickupTime) {
-    parts.push(assignment.pickupTime);
+    parts.push(`Pickup: ${assignment.pickupTime}`);
   }
   if (assignment.vehicleRegistration) {
-    parts.push(assignment.vehicleRegistration);
+    parts.push(`Bus: ${assignment.vehicleRegistration}`);
   }
   if (assignment.driverName) {
-    parts.push(assignment.driverName);
+    parts.push(`Driver: ${assignment.driverName}`);
   }
   return parts.join(' · ');
 }

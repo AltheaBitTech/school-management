@@ -257,7 +257,11 @@ export async function importStudentsCsv(file: File): Promise<StudentImportResult
 }
 
 export async function downloadStudentImportSampleCsv(): Promise<void> {
-  await downloadAuthenticatedFile('/students/import/sample.csv', 'campusops-students-import-sample.csv');
+  await downloadAuthenticatedFile(
+    '/students/import/sample.csv',
+    'campusops-students-import-sample.csv',
+    'studentCode,firstName,lastName,displayName,studentClass,section,rollNumber,guardianName,guardianPhone,academicYear,dateOfBirth',
+  );
 }
 
 export async function downloadStudentImportGuidePdf(): Promise<void> {

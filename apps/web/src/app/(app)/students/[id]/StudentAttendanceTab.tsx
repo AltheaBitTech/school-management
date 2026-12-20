@@ -14,6 +14,7 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AppTable } from '@/components/ui/AppTable';
 import { ApiError } from '@/lib/api/client';
@@ -36,8 +37,9 @@ interface StudentAttendanceTabProps {
 }
 
 export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const searchParams = useSearchParams();
+  const [from, setFrom] = useState(searchParams.get('from') ?? '');
+  const [to, setTo] = useState(searchParams.get('to') ?? '');
   const [history, setHistory] = useState<StudentAttendanceHistory | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -163,7 +165,7 @@ export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
           <Stack direction="row">
             <Button
               component={Link}
-              href={`/attendance/students?date=${encodeURIComponent(from || history?.from || '')}`}
+              href={`/students/${studentId}?tab=attendance&from=${encodeURIComponent(from || history?.from || '')}&to=${encodeURIComponent(to || history?.to || '')}`}
               variant="outlined"
             >
               Open student attendance

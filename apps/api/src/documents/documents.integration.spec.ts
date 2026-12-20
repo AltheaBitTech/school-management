@@ -211,6 +211,7 @@ describeIfDatabase('Documents integration', () => {
       filesService,
       documentNotificationService as never,
       { record: async () => undefined } as never,
+      { get: () => ({ corsOrigin: 'http://localhost:3000' }) } as never,
     );
     permissionsService = new PermissionsService(prisma as unknown as PrismaService);
     permissionsGuard = new PermissionsGuard(new Reflector(), permissionsService);
@@ -322,6 +323,7 @@ describeIfDatabase('Documents integration', () => {
       failingFilesService,
       { notifyGenerated: jest.fn().mockResolvedValue(undefined) } as never,
       { record: async () => undefined } as never,
+      { get: () => ({ corsOrigin: 'http://localhost:3000' }) } as never,
     );
 
     const beforeCount = await prisma.generatedDocument.count({ where: { organizationId: orgAId } });

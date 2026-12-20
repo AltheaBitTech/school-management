@@ -8,6 +8,10 @@
       {
         "include": "common/pdf/**/*.cjs",
         "watchAssets": true
+      },
+      {
+        "include": "common/pdf/fonts/*.ttf",
+        "watchAssets": true
       }
     ]
   }

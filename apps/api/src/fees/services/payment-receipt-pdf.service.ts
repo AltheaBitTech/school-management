@@ -9,11 +9,21 @@ import {
 import {
   bufferFromDocument,
   createA4Document,
-  drawCenteredTitle,
-  drawStandardFooter,
-  drawStandardHeader,
+  drawAmountTable,
+  drawKeyValueTable,
+  drawLetterhead,
+  drawRefDateLine,
+  drawSignatureRow,
+  drawTitle,
+  drawVerificationFooter,
+  fontsOf,
+  writeRichParagraph,
+  PDF_CONTENT_WIDTH,
   PDF_MARGIN,
 } from '../../documents/services/pdf-layout.util';
+import { formatSalaryInWords } from '../../documents/services/pdf-generator.service';
+import type { DocumentBranding } from '../../documents/services/pdf-generator.types';
+import { DEFAULT_RECEIPT_TERMS } from '../../documents/utils/document-branding.util';
 import { formatFeePaymentMethodLabel } from '../utils/fee-payment-label.util';
 
 export interface PaymentReceiptPdfInput {
@@ -30,11 +40,16 @@ export interface PaymentReceiptPdfInput {
     name: string;
     studentCode: string;
     classLabel?: string | null;
+    guardianName?: string | null;
   };
   feeStructureName: string;
   assignedAmount: number;
   paidTotal: number;
   outstandingAmount: number;
+  logo?: Buffer;
+  branding?: DocumentBranding;
+  headLabel?: string;
+  receiptTerms?: string;
 }
 
 @Injectable()
@@ -61,63 +76,73 @@ export class PaymentReceiptPdfService {
 
   private async render(input: PaymentReceiptPdfInput): Promise<Buffer> {
     const doc = createA4Document();
+    const finished = bufferFromDocument(doc);
+    const fonts = fontsOf(doc);
     const orgBlock = buildOrganizationBlock(input.organization, input.organizationSettings);
 
     const generatedDate = formatDocumentDate(new Date());
     const receiptRef = shortDocumentReference(input.payment.id);
-
-    drawStandardHeader(doc, {
+    const paymentDate = formatDocumentDate(new Date(`${input.payment.paymentDate}T00:00:00`));
+    const common = {
       organization: orgBlock,
       generatedDate,
       documentId: receiptRef,
+      referenceNumber: `RCPT/${receiptRef}`,
+      logo: input.logo,
+      branding: input.branding,
+      headLabel: input.headLabel,
+    };
+
+    drawLetterhead(doc, common);
+    drawRefDateLine(doc, { ...common, generatedDate: paymentDate });
+    drawTitle(doc, 'Fee Receipt', common);
+
+    drawKeyValueTable(doc, [
+      { label: 'Receipt No.', value: receiptRef },
+      { label: 'Student name', value: input.student.name },
+      { label: 'Admission No.', value: input.student.studentCode },
+      { label: 'Class', value: input.student.classLabel?.trim() || '—' },
+      ...(input.student.guardianName?.trim()
+        ? [{ label: 'Guardian', value: input.student.guardianName.trim() }]
+        : []),
+      { label: 'Payment date', value: paymentDate },
+      { label: 'Payment mode', value: formatFeePaymentMethodLabel(input.payment.paymentMethod) },
+      ...(input.payment.reference?.trim()
+        ? [{ label: 'Transaction reference', value: input.payment.reference.trim() }]
+        : []),
+    ]);
+
+    drawAmountTable(doc, [
+      { label: input.feeStructureName, amount: formatCurrencyInr(input.payment.amount) },
+      { label: 'Total received with this payment', amount: formatCurrencyInr(input.payment.amount), emphasis: true },
+    ]);
+
+    writeRichParagraph(doc, [
+      'Amount received in words: ',
+      { text: formatSalaryInWords(input.payment.amount), bold: true },
+      '.',
+    ]);
+
+    drawAmountTable(
+      doc,
+      [
+        { label: 'Fee assigned', amount: formatCurrencyInr(input.assignedAmount) },
+        { label: 'Paid to date (including this payment)', amount: formatCurrencyInr(input.paidTotal) },
+        { label: 'Balance outstanding', amount: formatCurrencyInr(input.outstandingAmount), emphasis: true },
+      ],
+      ['Fee summary', 'Amount'],
+    );
+
+    doc.font(fonts.italic).fontSize(8.5).fillColor('#4a4a4a');
+    doc.text(input.receiptTerms?.trim() || DEFAULT_RECEIPT_TERMS, PDF_MARGIN, doc.y + 2, {
+      width: PDF_CONTENT_WIDTH,
     });
+    doc.fillColor('#1a1a1a');
 
-    drawCenteredTitle(doc, 'Payment Receipt');
-
-    doc.font('Helvetica').fontSize(11);
-    const labelX = PDF_MARGIN;
-    const valueX = PDF_MARGIN + 160;
-    const lineHeight = 18;
-
-    const rows: Array<[string, string]> = [
-      ['Receipt number', receiptRef],
-      ['Student name', input.student.name],
-      ['Admission no.', input.student.studentCode],
-      ['Class', input.student.classLabel?.trim() || '—'],
-      ['Fee description', input.feeStructureName],
-      ['Amount paid', formatCurrencyInr(input.payment.amount)],
-      ['Payment method', formatFeePaymentMethodLabel(input.payment.paymentMethod)],
-      ['Payment date', formatDocumentDate(new Date(`${input.payment.paymentDate}T00:00:00`))],
-      ['Total paid (fee)', formatCurrencyInr(input.paidTotal)],
-      ['Assigned amount', formatCurrencyInr(input.assignedAmount)],
-      ['Remaining balance', formatCurrencyInr(input.outstandingAmount)],
-    ];
-
-    if (input.payment.reference?.trim()) {
-      rows.splice(7, 0, ['Reference', input.payment.reference.trim()]);
-    }
-
-    let y = doc.y;
-    for (const [label, value] of rows) {
-      doc.font('Helvetica-Bold').text(`${label}:`, labelX, y, { width: 150 });
-      doc.font('Helvetica').text(value, valueX, y, { width: 320 });
-      y += lineHeight;
-    }
-
-    doc.y = y + 12;
-    doc.font('Helvetica-Oblique').fontSize(9).fillColor('#666666');
-    doc.text('This is a computer-generated receipt.', PDF_MARGIN, doc.y, {
-      width: 595.28 - PDF_MARGIN * 2,
-      align: 'center',
-    });
-
-    drawStandardFooter(doc, {
-      organization: orgBlock,
-      generatedDate,
-      documentId: receiptRef,
-    });
+    drawSignatureRow(doc, common);
+    await drawVerificationFooter(doc, common);
 
     doc.end();
-    return bufferFromDocument(doc);
+    return finished;
   }
 }

@@ -28,6 +28,9 @@ import { FeeStructuresService } from './fee-structures.service';
 import { PaymentReceiptPdfService } from './services/payment-receipt-pdf.service';
 import { buildStudentClassName } from '../students/utils/student-class.util';
 import { getStudentDisplayName } from '../students/utils/student-display.util';
+import { FilesService } from '../files/files.service';
+import { resolveTerminology } from '../common/terminology/terminology';
+import { readBrandingSettings, toPdfBranding } from '../documents/utils/document-branding.util';
 import {
   calculateOutstanding,
   decimalToNumber,
@@ -90,7 +93,23 @@ export class StudentFeesService {
     private readonly feeStructuresService: FeeStructuresService,
     private readonly auditService: AuditService,
     private readonly paymentReceiptPdfService: PaymentReceiptPdfService,
+    private readonly filesService: FilesService,
   ) {}
+
+  private async loadReceiptImage(organizationId: string, fileId: string | null | undefined): Promise<Buffer | undefined> {
+    if (!fileId) {
+      return undefined;
+    }
+    try {
+      const downloaded = await this.filesService.download(organizationId, fileId);
+      if (!downloaded.file.mimeType.startsWith('image/') || downloaded.buffer.length > 2 * 1024 * 1024) {
+        return undefined;
+      }
+      return downloaded.buffer;
+    } catch {
+      return undefined;
+    }
+  }
 
   async assign(
     actor: AuthenticatedUser,
@@ -475,9 +494,20 @@ export class StudentFeesService {
       }),
     ]);
 
+    const brandingSettings = readBrandingSettings(organizationSettings?.documentSettings);
+    const [logo, seal] = await Promise.all([
+      this.loadReceiptImage(actor.organizationId, organizationSettings?.logoFileId),
+      this.loadReceiptImage(actor.organizationId, brandingSettings.sealFileId),
+    ]);
+    const terminology = resolveTerminology(organization.institutionType, organizationSettings?.terminology);
+
     const buffer = await this.paymentReceiptPdfService.generate({
       organization,
       organizationSettings,
+      logo,
+      branding: toPdfBranding(brandingSettings, seal),
+      headLabel: terminology.head,
+      receiptTerms: brandingSettings.receiptTerms,
       payment: {
         id: payment.id,
         amount: decimalToNumber(payment.amount),
@@ -489,6 +519,7 @@ export class StudentFeesService {
         name: getStudentDisplayName(studentFee.student),
         studentCode: studentFee.student.studentCode,
         classLabel: buildStudentClassName(studentFee.student),
+        guardianName: studentFee.student.guardianName,
       },
       feeStructureName: studentFee.feeStructure.name,
       assignedAmount: decimalToNumber(studentFee.amount),

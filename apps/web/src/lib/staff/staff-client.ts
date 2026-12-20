@@ -178,7 +178,11 @@ export async function importStaffCsv(file: File): Promise<StaffImportResult> {
 }
 
 export async function downloadStaffImportSampleCsv(): Promise<void> {
-  await downloadAuthenticatedFile('/staff/import/sample.csv', 'campusops-staff-import-sample.csv');
+  await downloadAuthenticatedFile(
+    '/staff/import/sample.csv',
+    'campusops-staff-import-sample.csv',
+    'firstName,lastName,email,employeeCode,designation,departmentCode,joiningDate,phone,roleCode',
+  );
 }
 
 export async function downloadStaffImportGuidePdf(): Promise<void> {

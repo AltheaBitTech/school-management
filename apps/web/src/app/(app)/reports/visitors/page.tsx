@@ -19,6 +19,7 @@ import type { ChangeEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
+import { useCan } from '@/lib/auth/use-can';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ReportExportCsvButton } from '@/components/ui/ReportExportCsvButton';
 import { ReportFilterPanel } from '@/components/ui/ReportFilterPanel';
@@ -36,6 +37,8 @@ import {
 import { ResponsiveTable } from '@/components/ui/AppTable';
 
 export default function VisitorsReportPage() {
+  const canViewDepartments = useCan('department.view');
+  const canViewStaff = useCan('staff.view');
   const searchParams = useSearchParams();
   const initialDate = searchParams.get('date') ?? '';
 
@@ -80,9 +83,16 @@ export default function VisitorsReportPage() {
   }, [date, departmentId, endDate, hostStaffId, page, purpose, startDate, status]);
 
   useEffect(() => {
+    if (!canViewDepartments && !canViewStaff) {
+      return;
+    }
     void Promise.all([
-      listDepartments({ page: 1, pageSize: 100, status: 'ACTIVE' }),
-      listStaff({ page: 1, pageSize: 100, employmentStatus: 'ACTIVE' }),
+      canViewDepartments
+        ? listDepartments({ page: 1, pageSize: 100, status: 'ACTIVE' })
+        : Promise.resolve({ data: [] as Department[] }),
+      canViewStaff
+        ? listStaff({ page: 1, pageSize: 100, employmentStatus: 'ACTIVE' })
+        : Promise.resolve({ data: [] as StaffMember[] }),
     ])
       .then(([departmentResponse, staffResponse]) => {
         setDepartments(departmentResponse.data);
@@ -91,7 +101,7 @@ export default function VisitorsReportPage() {
       .catch((error) =>
         setFilterError(error instanceof Error ? error.message : 'Failed to load filters'),
       );
-  }, []);
+  }, [canViewDepartments, canViewStaff]);
 
   useEffect(() => {
     let cancelled = false;
@@ -199,34 +209,38 @@ export default function VisitorsReportPage() {
             </MenuItem>
           ))}
         </TextField>
-        <TextField
-          select
-          label="Host"
-          value={hostStaffId}
-          onChange={updateFilter(setHostStaffId)}
-          sx={{ minWidth: 200 }}
-        >
-          <MenuItem value="">All hosts</MenuItem>
-          {staffMembers.map((staff) => (
-            <MenuItem key={staff.id} value={staff.id}>
-              {getStaffDisplayName(staff)}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          select
-          label="Department"
-          value={departmentId}
-          onChange={updateFilter(setDepartmentId)}
-          sx={{ minWidth: 200 }}
-        >
-          <MenuItem value="">All departments</MenuItem>
-          {departments.map((department) => (
-            <MenuItem key={department.id} value={department.id}>
-              {department.name}
-            </MenuItem>
-          ))}
-        </TextField>
+        {canViewStaff ? (
+          <TextField
+            select
+            label="Host"
+            value={hostStaffId}
+            onChange={updateFilter(setHostStaffId)}
+            sx={{ minWidth: 200 }}
+          >
+            <MenuItem value="">All hosts</MenuItem>
+            {staffMembers.map((staff) => (
+              <MenuItem key={staff.id} value={staff.id}>
+                {getStaffDisplayName(staff)}
+              </MenuItem>
+            ))}
+          </TextField>
+        ) : null}
+        {canViewDepartments ? (
+          <TextField
+            select
+            label="Department"
+            value={departmentId}
+            onChange={updateFilter(setDepartmentId)}
+            sx={{ minWidth: 200 }}
+          >
+            <MenuItem value="">All departments</MenuItem>
+            {departments.map((department) => (
+              <MenuItem key={department.id} value={department.id}>
+                {department.name}
+              </MenuItem>
+            ))}
+          </TextField>
+        ) : null}
         <TextField
           label="Purpose contains"
           value={purpose}

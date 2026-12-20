@@ -119,6 +119,39 @@ export class DocumentsController {
     return { data: document };
   }
 
+  @Get('visitors/:visitorId/pass-pdf')
+  @RequirePermissions('visitor.view')
+  @ApiOperation({ summary: 'Download a print-ready visitor pass PDF' })
+  async visitorPassPdf(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('visitorId', ParseUUIDPipe) visitorId: string,
+  ): Promise<StreamableFile> {
+    return this.visitorPdf(user.organizationId, visitorId, 'pass');
+  }
+
+  @Get('visitors/:visitorId/badge-pdf')
+  @RequirePermissions('visitor.view')
+  @ApiOperation({ summary: 'Download a print-ready visitor badge PDF' })
+  async visitorBadgePdf(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('visitorId', ParseUUIDPipe) visitorId: string,
+  ): Promise<StreamableFile> {
+    return this.visitorPdf(user.organizationId, visitorId, 'badge');
+  }
+
+  private async visitorPdf(
+    organizationId: string,
+    visitorId: string,
+    variant: 'pass' | 'badge',
+  ): Promise<StreamableFile> {
+    const { buffer, filename } = await this.documentsService.renderVisitorPdf(organizationId, visitorId, variant);
+    return new StreamableFile(buffer, {
+      type: 'application/pdf',
+      disposition: `inline; filename="${filename}"`,
+      length: buffer.length,
+    });
+  }
+
   @Get(':id/download')
   @RequirePermissions('document.download')
   @ApiOperation({ summary: 'Download a generated document PDF' })

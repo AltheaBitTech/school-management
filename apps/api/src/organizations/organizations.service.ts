@@ -11,6 +11,7 @@ import { PasswordService } from '../auth/services/password.service';
 import { normalizeEmail } from '../auth/utils/email.util';
 import { ensureDefaultAssetCategories } from '../assets/utils/asset-category-seed.util';
 import { ensureDefaultDocumentTemplates } from '../documents/utils/document-template-seed.util';
+import { readBrandingSettings } from '../documents/utils/document-branding.util';
 import {
   ensureDefaultLeaveApprovalWorkflow,
   ensureDefaultOperationalApprovalWorkflows,
@@ -211,12 +212,23 @@ export class OrganizationsService {
     const settings = await this.prisma.organizationSettings.findUnique({
       where: { organizationId },
     });
-    return { data: readIdCardSettings(settings?.documentSettings) };
+    return { data: { ...readIdCardSettings(settings?.documentSettings), ...readBrandingSettings(settings?.documentSettings) } };
   }
 
   async updateDocumentSettings(
     organizationId: string,
-    input: { showPhoto: boolean; showCode: boolean; footerLine?: string },
+    input: {
+      showPhoto: boolean;
+      showCode: boolean;
+      footerLine?: string;
+      accentColor?: string;
+      signatoryName?: string;
+      signatoryDesignation?: string;
+      affiliationNumber?: string;
+      referencePrefix?: string;
+      receiptTerms?: string;
+      sealFileId?: string | null;
+    },
   ) {
     const settings = await this.prisma.organizationSettings.findUnique({
       where: { organizationId },
@@ -232,6 +244,20 @@ export class OrganizationsService {
         ? (settings.documentSettings as Record<string, unknown>)
         : {};
     const footerLine = input.footerLine?.trim().slice(0, 80) ?? '';
+    const previousBranding = readBrandingSettings(current);
+    const sealFileId =
+      input.sealFileId === undefined ? previousBranding.sealFileId : input.sealFileId || null;
+    if (sealFileId) {
+      const seal = await this.prisma.file.findFirst({ where: { id: sealFileId, organizationId } });
+      if (!seal || !seal.mimeType.startsWith('image/')) {
+        throw new BadRequestException({
+          code: ORGANIZATION_ERROR_CODES.ORGANIZATION_NOT_FOUND,
+          message: 'The seal must be an image uploaded to this organization',
+        });
+      }
+    }
+    const pick = (value: string | undefined, fallback: string) =>
+      value === undefined ? fallback : value.trim();
     const documentSettings = {
       ...current,
       idCard: {
@@ -239,12 +265,21 @@ export class OrganizationsService {
         showCode: input.showCode,
         footerLine,
       },
+      branding: {
+        accentColor: pick(input.accentColor, previousBranding.accentColor),
+        signatoryName: pick(input.signatoryName, previousBranding.signatoryName),
+        signatoryDesignation: pick(input.signatoryDesignation, previousBranding.signatoryDesignation),
+        affiliationNumber: pick(input.affiliationNumber, previousBranding.affiliationNumber),
+        referencePrefix: pick(input.referencePrefix, previousBranding.referencePrefix).toUpperCase(),
+        receiptTerms: pick(input.receiptTerms, previousBranding.receiptTerms),
+        sealFileId,
+      },
     };
     await this.prisma.organizationSettings.update({
       where: { organizationId },
       data: { documentSettings },
     });
-    return { data: readIdCardSettings(documentSettings) };
+    return { data: { ...readIdCardSettings(documentSettings), ...readBrandingSettings(documentSettings) } };
   }
 
   async getSchoolProfile(organizationId: string) {

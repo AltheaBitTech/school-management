@@ -288,6 +288,7 @@ model Organization {
   sections                     Section[]
   documentTemplates            DocumentTemplate[]
   generatedDocuments           GeneratedDocument[]
+  documentSequences            DocumentSequence[]
   approvalWorkflows            ApprovalWorkflow[]
   approvalRequests             ApprovalRequest[]
   venues                       Venue[]
@@ -948,6 +949,14 @@ model GeneratedDocument {
   fileId            String                  @db.Uuid
   status            GeneratedDocumentStatus @default(GENERATED)
   generatedByUserId String                  @db.Uuid
+  /// Human-readable reference printed on the document, e.g. HPS/BON/2026/0007.
+  referenceNumber   String?
+  /// Opaque code encoded in the verification QR; null for documents issued before verification existed.
+  verificationCode  String?                 @unique
+  /// Snapshot of the subject name shown on the public verification page.
+  subjectName       String?
+  /// Set when a newer copy replaced this document; verification then reports it as superseded.
+  supersededAt      DateTime?
   createdAt         DateTime                @default(now())
   updatedAt         DateTime                @updatedAt
 
@@ -956,9 +965,24 @@ model GeneratedDocument {
   file         File             @relation(fields: [fileId], references: [id], onDelete: Restrict)
   generatedBy  User             @relation("GeneratedDocumentCreatedBy", fields: [generatedByUserId], references: [id], onDelete: Restrict)
 
+  @@unique([organizationId, referenceNumber])
   @@index([organizationId, documentType])
   @@index([organizationId, ownerType, ownerId])
   @@index([organizationId, createdAt])
+}
+
+/// Per-organization, per-document-type, per-year counter for reference numbers.
+model DocumentSequence {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  documentType   DocumentType
+  year           Int
+  lastValue      Int          @default(0)
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, documentType, year])
 }
 
 model Complaint {

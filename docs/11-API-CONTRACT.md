@@ -536,6 +536,22 @@ GET  /documents/:id/download
 
 Future document types and template management endpoints remain out of scope for Phase 10B.
 
+## 23a. Document layout, references and verification (December 2026)
+
+```text
+GET  /documents/visitors/:visitorId/pass-pdf     visitor.view   print-ready visitor pass PDF (inline)
+GET  /documents/visitors/:visitorId/badge-pdf    visitor.view   print-ready visitor badge PDF (inline)
+GET  /public/documents/verify/:code              public, 30 requests/minute per client
+GET  /organizations/current/document-settings    organization.settings.update
+PATCH /organizations/current/document-settings   organization.settings.update
+```
+
+- Every generated document gets a reference number `PREFIX/TYPE/YEAR/NNNN` from a per-organization, per-type, per-year counter (`DocumentSequence`), and an unguessable 24-hex verification code printed as a QR code that opens `/verify/:code` on the web app.
+- The public verify response contains only `status` (`VALID` or `SUPERSEDED`), `issuer`, `documentType`, `referenceNumber`, `subjectName`, `issuedOn` and `supersededOn`. Regenerating a document marks earlier copies as superseded.
+- `document-settings` now also carries `accentColor`, `signatoryName`, `signatoryDesignation`, `affiliationNumber`, `referencePrefix`, `receiptTerms` and `sealFileId` (an image uploaded to the same organization).
+- Experience letters and salary certificates are refused with `DOCUMENT_CONTEXT_INVALID` when the staff profile has no joining date.
+- PDFs embed Noto Sans so the rupee sign prints; if the font files are missing the API falls back to Helvetica and prints `INR`.
+
 Download authorization must be checked independently from document lookup.
 
 ---

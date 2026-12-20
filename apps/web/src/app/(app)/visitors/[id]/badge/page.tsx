@@ -14,6 +14,7 @@ import { ApiError } from '@/lib/api/client';
 import { getApiV1BaseUrl } from '@/lib/api/config';
 import { getAccessToken } from '@/lib/auth/session';
 import { getVisitorPass, type VisitorPass } from '@/lib/visitors/visitors-client';
+import { openAuthenticatedPdf } from '@/lib/documents/open-pdf';
 
 export default function VisitorBadgePage() {
   const params = useParams<{ id: string }>();
@@ -94,8 +95,15 @@ export default function VisitorBadgePage() {
       backHref={`/visitors/${params.id}/pass`}
       backLabel="Back to pass"
       printLabel="Print badge"
+      onPrint={() => {
+        setErrorMessage(null);
+        openAuthenticatedPdf(`/documents/visitors/${params.id}/badge-pdf`, `visitor-badge-${pass.visitor.visitorCode}.pdf`).catch(
+          (error: unknown) => setErrorMessage(error instanceof Error ? error.message : 'The badge PDF could not be prepared'),
+        );
+      }}
       previewLabel="Visitor badge"
     >
+      {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
       <Box
         sx={{
           width: 340,

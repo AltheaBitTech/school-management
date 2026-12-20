@@ -8,6 +8,7 @@ import { VisitorsModule } from '../visitors/visitors.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { DocumentNotificationService } from './document-notification.service';
 import { DocumentsController } from './documents.controller';
+import { DocumentVerificationController } from './document-verification.controller';
 import { DocumentsService } from './documents.service';
 
 @Module({
@@ -20,7 +21,7 @@ import { DocumentsService } from './documents.service';
     VisitorsModule,
     NotificationsModule,
   ],
-  controllers: [DocumentsController],
+  controllers: [DocumentsController, DocumentVerificationController],
   providers: [DocumentsService, DocumentNotificationService],
   exports: [DocumentsService],
 })

@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
 import { PrintPreviewFrame } from '@/components/ui/PrintPreviewFrame';
 import { ApiError } from '@/lib/api/client';
+import { openAuthenticatedPdf } from '@/lib/documents/open-pdf';
 import { formatDateTime, getVisitorPass, type VisitorPass } from '@/lib/visitors/visitors-client';
 
 export default function VisitorPassPage() {
@@ -149,7 +150,18 @@ export default function VisitorPassPage() {
 
   return (
     <>
-    <PrintPreviewFrame backHref={`/visitors/${params.id}`} backLabel="Visitor details">
+    <PrintPreviewFrame
+      backHref={`/visitors/${params.id}`}
+      backLabel="Visitor details"
+      printLabel="Print pass"
+      onPrint={() => {
+        setErrorMessage(null);
+        openAuthenticatedPdf(`/documents/visitors/${params.id}/pass-pdf`, `visitor-pass-${pass.visitor.visitorCode}.pdf`).catch(
+          (error: unknown) => setErrorMessage(error instanceof Error ? error.message : 'The pass PDF could not be prepared'),
+        );
+      }}
+    >
+      {errorMessage ? <Alert severity="error" sx={{ mb: 1 }}>{errorMessage}</Alert> : null}
       {passContent}
     </PrintPreviewFrame>
     <Box className="print-preview-no-print" sx={{ px: 1, pt: 1 }}>

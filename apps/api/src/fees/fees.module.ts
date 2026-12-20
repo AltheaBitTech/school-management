@@ -10,10 +10,11 @@ import {
 } from './fees.controller';
 import { FeeStructuresService } from './fee-structures.service';
 import { PaymentReceiptPdfService } from './services/payment-receipt-pdf.service';
+import { FilesModule } from '../files/files.module';
 import { StudentFeesService } from './student-fees.service';
 
 @Module({
-  imports: [AuthModule, PermissionsModule, AuditModule],
+  imports: [AuthModule, PermissionsModule, AuditModule, FilesModule],
   controllers: [FeeStructuresController, StudentFeesController, StudentFeeSummaryController],
   providers: [FeeStructuresService, StudentFeesService, PaymentReceiptPdfService, PermissionsGuard],
   exports: [FeeStructuresService, StudentFeesService],

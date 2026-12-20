@@ -16,6 +16,7 @@ import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { FeeStructuresService } from './fee-structures.service';
 import { PaymentReceiptPdfService } from './services/payment-receipt-pdf.service';
+import type { FilesService } from '../files/files.service';
 import { StudentFeesService } from './student-fees.service';
 
 describe('StudentFeesService', () => {
@@ -111,6 +112,7 @@ describe('StudentFeesService', () => {
       feeStructuresService as unknown as FeeStructuresService,
       auditService as unknown as AuditService,
       { generate: jest.fn() } as unknown as PaymentReceiptPdfService,
+      { download: jest.fn() } as unknown as FilesService,
     );
   });
 

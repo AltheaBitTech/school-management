@@ -22,6 +22,7 @@ describe('DocumentsService.listGenerationSubjects', () => {
     {} as FilesService,
     {} as DocumentNotificationService,
     { record: jest.fn() } as never,
+    { get: () => ({ corsOrigin: 'http://localhost:3000' }) } as never,
   );
 
   beforeEach(() => {

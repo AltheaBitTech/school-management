@@ -577,6 +577,15 @@ Exact routes should follow the API contract document.
 - Upload validation
 - Cross-tenant access prevention
 
+### Document layout (December 2026)
+
+- Letterhead with logo, address, contact and affiliation line; reference number and date; bold key facts; named signatory with designation, seal and place/date; verification QR footer.
+- Certificates, letters and receipts fit on one A4 page; regenerated copies carry a DUPLICATE COPY watermark.
+- Fee receipts print an itemised particulars table, amount in words, fee summary and the organization's receipt terms.
+- ID cards use a CR80 layout with a coloured header band, photo box, labelled rows and a verification QR.
+- Visitor pass and badge PDFs are rendered by the API, so printing never includes the application shell.
+- Template bodies support `{{variable}}` placeholders and `**bold**` markers; the standard wording renders through the structured layout until an administrator edits it.
+
 ### Audit
 
 - Important action creates audit event

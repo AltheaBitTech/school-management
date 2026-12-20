@@ -27,7 +27,11 @@ export async function postCsvFile<T>(path: string, file: File): Promise<T> {
   return payload as T;
 }
 
-export async function downloadAuthenticatedFile(path: string, filename: string): Promise<void> {
+export async function downloadAuthenticatedFile(
+  path: string,
+  filename: string,
+  expectedHeader?: string,
+): Promise<void> {
   const response = await fetch(`${getApiV1BaseUrl()}${path}`, {
     credentials: 'include',
     headers: authHeaders(),
@@ -36,6 +40,13 @@ export async function downloadAuthenticatedFile(path: string, filename: string):
     throw new Error('The file could not be downloaded');
   }
   const blob = await response.blob();
+  if (expectedHeader) {
+    const text = await new Response(blob).text();
+    const firstLine = text.replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0]?.trim() ?? '';
+    if (firstLine !== expectedHeader) {
+      throw new Error('The sample file did not match this import. Download it again.');
+    }
+  }
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
