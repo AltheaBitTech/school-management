@@ -59,6 +59,9 @@ export default function EditStudentPage() {
       : null;
   const [guardianName, setGuardianName] = useState('');
   const [guardianPhone, setGuardianPhone] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const dateOfBirthError = dateOfBirth && dateOfBirth > todayIso ? 'Date of birth cannot be in the future' : null;
   const [status, setStatus] = useState<StudentStatus>('ACTIVE');
   const [isLoading, setIsLoading] = useState(true);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<StudentProfileField, string>>>({});
@@ -99,6 +102,7 @@ export default function EditStudentPage() {
           setCurrentTerm(student.currentTerm ? String(student.currentTerm) : '');
           setGuardianName(student.guardianName ?? '');
           setGuardianPhone(student.guardianPhone ?? '');
+          setDateOfBirth(student.dateOfBirth ? student.dateOfBirth.slice(0, 10) : '');
           setStatus(student.status);
         }
       } catch (error) {
@@ -143,6 +147,7 @@ export default function EditStudentPage() {
       nextFirstNameError ||
       nextLastNameError ||
       Object.keys(profileErrors).length > 0 ||
+      dateOfBirthError ||
       (showTerms && termError)
     ) {
       setErrorMessage('Fill the highlighted fields before saving.');
@@ -160,6 +165,7 @@ export default function EditStudentPage() {
         ...(showTerms ? { currentTerm: parsedTerm } : {}),
         guardianName: guardianName.trim(),
         guardianPhone: guardianPhone.trim(),
+        dateOfBirth: dateOfBirth || null,
         status,
       });
       showSuccess('Student updated');
@@ -241,6 +247,17 @@ export default function EditStudentPage() {
               </MenuItem>
             ))}
           </TextField>
+          <TextField
+            label="Date of birth"
+            type="date"
+            value={dateOfBirth}
+            onChange={(event) => setDateOfBirth(event.target.value)}
+            InputLabelProps={{ shrink: true }}
+            inputProps={{ max: todayIso }}
+            error={Boolean(dateOfBirthError)}
+            helperText={dateOfBirthError ?? 'Optional. Printed on the student ID card.'}
+            fullWidth
+          />
         </FormSection>
 
         <FormSection title="Academic details" maxWidth="100%">

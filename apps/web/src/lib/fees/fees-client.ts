@@ -152,6 +152,32 @@ export async function createFeeStructure(payload: {
   return response.data;
 }
 
+export async function updateFeeStructure(
+  id: string,
+  payload: Partial<{
+    name: string;
+    description: string;
+    amount: number;
+    periodStart: string;
+    periodEnd: string;
+    installmentLabel: string;
+    dueDate: string;
+    academicYear: string;
+  }>,
+): Promise<FeeStructure> {
+  const response = await apiClient.patch<FeeStructureResponse>(`/fees/structures/${id}`, payload, { auth: true });
+  return response.data;
+}
+
+export async function setFeeStructureActive(id: string, active: boolean): Promise<FeeStructure> {
+  const response = await apiClient.post<FeeStructureResponse>(
+    `/fees/structures/${id}/${active ? 'reactivate' : 'deactivate'}`,
+    undefined,
+    { auth: true },
+  );
+  return response.data;
+}
+
 export interface FeeAssignableStudent {
   id: string;
   studentCode: string;

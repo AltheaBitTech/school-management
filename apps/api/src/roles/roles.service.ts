@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -93,6 +94,70 @@ export class RolesService {
         message: 'Role is already assigned to this user',
       });
     }
+  }
+
+  /**
+   * Removes a role from a user in the actor's organization. The last remaining
+   * role cannot be removed, and a user cannot remove their own active role.
+   */
+  async removeRoleFromUser(
+    actor: AuthenticatedUser,
+    targetUserId: string,
+    roleId: string,
+    options?: { requestId?: string },
+  ): Promise<void> {
+    const [targetUser, role] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: targetUserId } }),
+      this.prisma.role.findUnique({ where: { id: roleId } }),
+    ]);
+    if (!targetUser) {
+      throw new NotFoundException({ code: RBAC_ERROR_CODES.USER_NOT_FOUND, message: 'User not found' });
+    }
+    if (!role) {
+      throw new NotFoundException({ code: RBAC_ERROR_CODES.ROLE_NOT_FOUND, message: 'Role not found' });
+    }
+    await this.assertRoleAssignmentAllowed(actor, targetUser, role);
+
+    const assignments = await this.prisma.userRole.findMany({
+      where: { userId: targetUser.id },
+      select: { roleId: true },
+    });
+    if (!assignments.some((assignment) => assignment.roleId === role.id)) {
+      throw new NotFoundException({
+        code: 'ROLE_NOT_ASSIGNED',
+        message: 'This role is not assigned to the user',
+      });
+    }
+    if (assignments.length <= 1) {
+      throw new BadRequestException({
+        code: 'ROLE_LAST_REMAINING',
+        message: 'A user must keep at least one role. Assign another role before removing this one.',
+      });
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userRole.delete({
+        where: { userId_roleId: { userId: targetUser.id, roleId: role.id } },
+      });
+      // Sessions acting as the removed role fall back to another assigned role.
+      const fallback = assignments.find((assignment) => assignment.roleId !== role.id);
+      await tx.refreshSession.updateMany({
+        where: { userId: targetUser.id, activeRoleId: role.id, revokedAt: null },
+        data: { activeRoleId: fallback?.roleId ?? null },
+      });
+      await this.auditService.record(
+        {
+          organizationId: targetUser.organizationId,
+          actorUserId: actor.userId,
+          action: AUDIT_ACTIONS.USER_ROLE_REMOVED,
+          entityType: AUDIT_ENTITY_TYPES.USER,
+          entityId: targetUser.id,
+          requestId: options?.requestId,
+          metadata: { targetUserId: targetUser.id, roleId: role.id, roleCode: role.code, roleName: role.name },
+        },
+        tx,
+      );
+    });
   }
 
   async assertRoleAssignmentAllowed(

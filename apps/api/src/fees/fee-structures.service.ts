@@ -11,6 +11,7 @@ import { buildPaginationMeta } from '../common/dto/pagination-query.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { FEE_ERROR_CODES } from './constants/fee.constants';
 import { CreateFeeStructureDto } from './dto/create-fee-structure.dto';
+import { UpdateFeeStructureDto } from './dto/update-fee-structure.dto';
 import { ListFeeStructuresQueryDto } from './dto/list-fee-structures-query.dto';
 import { decimalToNumber, toFeeDecimal } from './utils/fee-amount.util';
 import {
@@ -92,6 +93,78 @@ export class FeeStructuresService {
       data: items.map((item) => this.toDto(item)),
       meta: buildPaginationMeta(query.page, query.pageSize, total),
     };
+  }
+
+  /**
+   * Edits a fee structure. Existing student fee assignments keep the amount they
+   * were assigned with; only future assignments use the new values.
+   */
+  async update(
+    actor: AuthenticatedUser,
+    feeStructureId: string,
+    dto: UpdateFeeStructureDto,
+    options?: { requestId?: string },
+  ): Promise<FeeStructure> {
+    const existing = await this.findById(actor.organizationId, feeStructureId);
+    const periodStart = dto.periodStart ? parseFeeDate(dto.periodStart, 'Period start') : existing.periodStart;
+    const periodEnd = dto.periodEnd ? parseFeeDate(dto.periodEnd, 'Period end') : existing.periodEnd;
+    assertValidFeePeriod(periodStart, periodEnd);
+
+    const updated = await this.prisma.feeStructure.update({
+      where: { id: existing.id },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+        ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}),
+        ...(dto.amount !== undefined ? { amount: toFeeDecimal(dto.amount) } : {}),
+        periodStart,
+        periodEnd,
+        ...(dto.installmentLabel !== undefined ? { installmentLabel: dto.installmentLabel?.trim() || null } : {}),
+        ...(dto.dueDate !== undefined ? { dueDate: parseOptionalFeeDate(dto.dueDate, 'Due date') } : {}),
+        ...(dto.academicYear !== undefined ? { academicYear: dto.academicYear?.trim() || null } : {}),
+      },
+    });
+
+    await this.auditService.record({
+      organizationId: actor.organizationId,
+      actorUserId: actor.userId,
+      action: AUDIT_ACTIONS.FEE_STRUCTURE_UPDATED,
+      entityType: AUDIT_ENTITY_TYPES.FEE_STRUCTURE,
+      entityId: updated.id,
+      requestId: options?.requestId,
+      before: { name: existing.name, amount: decimalToNumber(existing.amount) },
+      after: { name: updated.name, amount: decimalToNumber(updated.amount) },
+    });
+    return updated;
+  }
+
+  /** Deactivating hides the structure from new assignments; existing assignments are untouched. */
+  async setStatus(
+    actor: AuthenticatedUser,
+    feeStructureId: string,
+    status: FeeStructureStatus,
+    options?: { requestId?: string },
+  ): Promise<FeeStructure> {
+    const existing = await this.findById(actor.organizationId, feeStructureId);
+    if (existing.status === status) {
+      return existing;
+    }
+    const updated = await this.prisma.feeStructure.update({
+      where: { id: existing.id },
+      data: { status },
+    });
+    await this.auditService.record({
+      organizationId: actor.organizationId,
+      actorUserId: actor.userId,
+      action: status === FeeStructureStatus.ACTIVE
+        ? AUDIT_ACTIONS.FEE_STRUCTURE_REACTIVATED
+        : AUDIT_ACTIONS.FEE_STRUCTURE_DEACTIVATED,
+      entityType: AUDIT_ENTITY_TYPES.FEE_STRUCTURE,
+      entityId: updated.id,
+      requestId: options?.requestId,
+      before: { status: existing.status },
+      after: { status: updated.status },
+    });
+    return updated;
   }
 
   async findById(organizationId: string, feeStructureId: string): Promise<FeeStructure> {

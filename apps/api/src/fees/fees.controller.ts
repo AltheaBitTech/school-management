@@ -2,8 +2,11 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   Req,
@@ -25,6 +28,8 @@ import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { getRequestId } from '../common/middleware/correlation-id.middleware';
 import { CreateFeeStructureDto } from './dto/create-fee-structure.dto';
 import { CreateStudentFeeDto } from './dto/create-student-fee.dto';
+import { UpdateFeeStructureDto } from './dto/update-fee-structure.dto';
+import { FeeStructureStatus } from '@prisma/client';
 import {
   FeeStructureResponseDto,
   PaginatedFeeStructuresResponseDto,
@@ -72,6 +77,54 @@ export class FeeStructuresController {
       requestId: getRequestId(request),
     });
 
+    return { data: this.feeStructuresService.toDto(feeStructure) };
+  }
+
+  @Patch(':id')
+  @RequirePermissions('fee.create')
+  @ApiOperation({ summary: 'Edit a fee structure; existing assignments keep their amounts' })
+  @ApiOkResponse({ type: FeeStructureResponseDto })
+  async update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateFeeStructureDto,
+    @Req() request: Request,
+  ) {
+    const feeStructure = await this.feeStructuresService.update(user, id, dto, {
+      requestId: getRequestId(request),
+    });
+    return { data: this.feeStructuresService.toDto(feeStructure) };
+  }
+
+  @Post(':id/deactivate')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('fee.create')
+  @ApiOperation({ summary: 'Deactivate a fee structure so it cannot be assigned again' })
+  @ApiOkResponse({ type: FeeStructureResponseDto })
+  async deactivate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: Request,
+  ) {
+    const feeStructure = await this.feeStructuresService.setStatus(user, id, FeeStructureStatus.INACTIVE, {
+      requestId: getRequestId(request),
+    });
+    return { data: this.feeStructuresService.toDto(feeStructure) };
+  }
+
+  @Post(':id/reactivate')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('fee.create')
+  @ApiOperation({ summary: 'Reactivate a deactivated fee structure' })
+  @ApiOkResponse({ type: FeeStructureResponseDto })
+  async reactivate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: Request,
+  ) {
+    const feeStructure = await this.feeStructuresService.setStatus(user, id, FeeStructureStatus.ACTIVE, {
+      requestId: getRequestId(request),
+    });
     return { data: this.feeStructuresService.toDto(feeStructure) };
   }
 }

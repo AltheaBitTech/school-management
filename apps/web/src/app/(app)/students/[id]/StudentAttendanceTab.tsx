@@ -15,7 +15,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AppTable } from '@/components/ui/AppTable';
 import { ApiError } from '@/lib/api/client';
 import {
@@ -49,6 +49,12 @@ export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
     setIsLoading(true);
     setErrorMessage(null);
 
+    if (from && to && from > to) {
+      setHistory(null);
+      setIsLoading(false);
+      return undefined;
+    }
+
     getStudentAttendanceHistory(studentId, { from: from || undefined, to: to || undefined })
       .then((result) => {
         if (cancelled) return;
@@ -78,6 +84,21 @@ export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
   }, [studentId, from, to]);
 
   const summary = history?.summary;
+  const rangeInvalid = Boolean(from && to && from > to);
+  // Every calendar day in the range, newest first, so unmarked days are visible too.
+  const days = useMemo(() => {
+    if (!history || rangeInvalid) return [];
+    const byDate = new Map(history.records.map((record) => [record.date, record]));
+    const list: Array<{ date: string; record: (typeof history.records)[number] | null }> = [];
+    const cursor = new Date(`${history.to}T00:00:00Z`);
+    const start = new Date(`${history.from}T00:00:00Z`);
+    while (cursor >= start && list.length < 400) {
+      const key = cursor.toISOString().slice(0, 10);
+      list.push({ date: key, record: byDate.get(key) ?? null });
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+    }
+    return list;
+  }, [history, rangeInvalid]);
 
   return (
     <Card variant="outlined">
@@ -101,10 +122,13 @@ export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
                 value={to}
                 onChange={(event) => setTo(event.target.value)}
                 InputLabelProps={{ shrink: true }}
+                error={rangeInvalid}
+                helperText={rangeInvalid ? 'To date cannot be earlier than From date.' : undefined}
               />
             </Stack>
           </Stack>
 
+          {rangeInvalid ? <Alert severity="warning">To date cannot be earlier than From date.</Alert> : null}
           {isLoading ? <CircularProgress size={22} aria-label="Loading attendance" /> : null}
           {errorMessage ? <Alert severity="warning">{errorMessage}</Alert> : null}
 
@@ -123,17 +147,17 @@ export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
           ) : null}
           {!isLoading && history ? (
             <Typography variant="caption" color="text.secondary">
-              The list shows days that were marked. Unmarked days in {history.from} to {history.to} are not listed.
+              Every day from {history.from} to {history.to} is listed. Days without a record show as Not marked. Sundays and holidays may be unmarked.
             </Typography>
           ) : null}
 
-          {!isLoading && history && history.records.length === 0 ? (
+          {!isLoading && history && days.length === 0 ? (
             <Typography variant="body2" color="text.secondary">
               No attendance was marked for this student in this period.
             </Typography>
           ) : null}
 
-          {!isLoading && history && history.records.length > 0 ? (
+          {!isLoading && history && days.length > 0 ? (
             <AppTable aria-label="Attendance records" minWidth={480}>
               <TableHead>
                 <TableRow>
@@ -144,18 +168,22 @@ export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {history.records.map((record) => (
-                  <TableRow key={record.id}>
-                    <TableCell>{record.date}</TableCell>
+                {days.map(({ date, record }) => (
+                  <TableRow key={date}>
+                    <TableCell>{date}</TableCell>
                     <TableCell>
-                      <Chip
-                        size="small"
-                        color={STATUS_COLORS[record.status]}
-                        label={formatStudentAttendanceStatus(record.status)}
-                      />
+                      {record ? (
+                        <Chip
+                          size="small"
+                          color={STATUS_COLORS[record.status]}
+                          label={formatStudentAttendanceStatus(record.status)}
+                        />
+                      ) : (
+                        <Chip size="small" variant="outlined" label="Not marked" />
+                      )}
                     </TableCell>
-                    <TableCell>{record.sectionLabel}</TableCell>
-                    <TableCell>{record.remarks?.trim() || '—'}</TableCell>
+                    <TableCell>{record?.sectionLabel ?? '—'}</TableCell>
+                    <TableCell>{record?.remarks?.trim() || '—'}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

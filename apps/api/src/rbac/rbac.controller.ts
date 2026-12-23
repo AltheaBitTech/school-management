@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -61,6 +62,24 @@ export class RbacController {
     @Req() request: Request,
   ): Promise<void> {
     await this.rolesService.assignRoleToUser(actor, userId, assignRoleDto.roleId, {
+      requestId: getRequestId(request),
+    });
+  }
+
+  @Delete('users/:userId/roles/:roleId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Remove a role from a user within tenant-safe rules' })
+  @ApiUnauthorizedResponse({ description: 'Unauthenticated' })
+  @ApiForbiddenResponse({ description: 'Forbidden' })
+  async removeRole(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Param('roleId', ParseUUIDPipe) roleId: string,
+    @Req() request: Request,
+  ): Promise<void> {
+    await this.rolesService.removeRoleFromUser(actor, userId, roleId, {
       requestId: getRequestId(request),
     });
   }

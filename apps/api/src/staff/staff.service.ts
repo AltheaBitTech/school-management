@@ -291,6 +291,22 @@ export class StaffService {
     });
   }
 
+  /** Brings an offboarded staff member back to ACTIVE and clears the last working date. */
+  async reactivate(organizationId: string, staffId: string): Promise<StaffWithDepartment> {
+    const existing = await this.findById(organizationId, staffId);
+    if (existing.employmentStatus !== EmploymentStatus.OFFBOARDED) {
+      throw new BadRequestException({
+        code: 'STAFF_NOT_OFFBOARDED',
+        message: 'Only an offboarded staff member can be reactivated',
+      });
+    }
+    return this.prisma.staff.update({
+      where: { id: staffId },
+      data: { employmentStatus: EmploymentStatus.ACTIVE, lastWorkingDate: null },
+      include: { department: { select: { id: true, name: true, code: true } } },
+    });
+  }
+
   toDto(staff: StaffWithDepartment) {
     return {
       id: staff.id,

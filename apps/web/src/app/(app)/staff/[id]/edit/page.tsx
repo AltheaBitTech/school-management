@@ -38,6 +38,7 @@ export default function EditStaffPage() {
   const [designation, setDesignation] = useState('');
   const [mobile, setMobile] = useState('');
   const [departmentId, setDepartmentId] = useState('');
+  const [joiningDate, setJoiningDate] = useState('');
   const [roleId, setRoleId] = useState('');
   const [roles, setRoles] = useState<OrganizationRole[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -71,6 +72,7 @@ export default function EditStaffPage() {
           setMobile(staff.mobile ?? '');
           setDesignation(staff.designation ?? '');
           setDepartmentId(staff.departmentId ?? '');
+          setJoiningDate(staff.joiningDate ? staff.joiningDate.slice(0, 10) : '');
           setDepartments(departmentResponse.data);
           const assignableRoles = filterStaffAssignableRoles(roleList);
           setRoles(assignableRoles);
@@ -126,6 +128,7 @@ export default function EditStaffPage() {
         mobile: mobile.trim() || null,
         designation: designation.trim() || null,
         departmentId: departmentId || null,
+        joiningDate: joiningDate || null,
       });
       showSuccess('Staff profile updated');
       router.push(
@@ -225,6 +228,15 @@ export default function EditStaffPage() {
             value={designation}
             onChange={(event) => setDesignation(event.target.value)}
             helperText="Display title on profile. Not used for login permissions."
+            fullWidth
+          />
+          <TextField
+            label="Joining date"
+            type="date"
+            value={joiningDate}
+            onChange={(event) => setJoiningDate(event.target.value)}
+            InputLabelProps={{ shrink: true }}
+            helperText="Needed before an experience letter or salary certificate can be generated."
             fullWidth
           />
           <TextField

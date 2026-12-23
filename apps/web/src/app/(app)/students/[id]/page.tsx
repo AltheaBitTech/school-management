@@ -58,6 +58,7 @@ import {
 import { useTerminology } from '@/lib/terminology/use-terminology';
 import { usesTerms } from '@/lib/terminology/terminology';
 import { StudentAttendanceTab } from './StudentAttendanceTab';
+import { StudentResultsTab } from './StudentResultsTab';
 
 const STUDENT_DETAIL_TABS = ['details', 'fees', 'attendance', 'results', 'parents', 'documents'] as const;
 type StudentDetailTab = (typeof STUDENT_DETAIL_TABS)[number];
@@ -659,11 +660,11 @@ function StudentDetailPageContent() {
                 </Button>
                 {canInviteParent ? (
                   <Typography variant="body2" color="text.secondary">
-                    If the guardian has no account yet, create one from Staff with the Parent role and send the invite. Use the same email only once. That invite does not create a second account.
+                    If the guardian has no account yet, invite them as a parent. Use the same email only once. That invite does not create a second account.
                   </Typography>
                 ) : null}
                 {canInviteParent ? (
-                  <Button component={Link} href="/staff/new" variant="text">
+                  <Button component={Link} href={`/parents/new?returnTo=${encodeURIComponent(`/students/${student.id}?tab=parents`)}`} variant="text">
                     Invite a new parent
                   </Button>
                 ) : null}
@@ -677,18 +678,7 @@ function StudentDetailPageContent() {
 
       {activeTab === 'attendance' ? <StudentAttendanceTab studentId={student.id} /> : null}
 
-      {activeTab === 'results' ? (
-        <Card variant="outlined">
-          <CardContent>
-            <Stack spacing={1.5}>
-              <Typography variant="h6">Results</Typography>
-              <Typography variant="body2" color="text.secondary">
-                Exam results and printable report cards are coming soon.
-              </Typography>
-            </Stack>
-          </CardContent>
-        </Card>
-      ) : null}
+      {activeTab === 'results' ? <StudentResultsTab studentId={student.id} /> : null}
 
       {activeTab === 'fees' ? (
       <Card variant="outlined">

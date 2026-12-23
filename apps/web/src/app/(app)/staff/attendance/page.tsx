@@ -36,11 +36,17 @@ function StaffAttendancePageContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
+  const rangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
 
   useEffect(() => {
     let cancelled = false;
 
     async function load(): Promise<void> {
+      if (fromDate && toDate && fromDate > toDate) {
+        setIsLoading(false);
+        setRecords([]);
+        return;
+      }
       setIsLoading(true);
       setErrorMessage(null);
       try {
@@ -107,12 +113,15 @@ function StaffAttendancePageContent() {
             setPage(1);
           }}
           InputLabelProps={{ shrink: true }}
+          error={rangeInvalid}
+          helperText={rangeInvalid ? 'To date cannot be earlier than From date.' : undefined}
           fullWidth
         />
       </Stack>
       }
     >
       <MyAttendanceQr />
+      {rangeInvalid ? <Alert severity="warning">To date cannot be earlier than From date.</Alert> : null}
       {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
 
       {isLoading ? (

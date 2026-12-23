@@ -89,3 +89,7 @@ export async function deleteOrganizationRole(roleId: string): Promise<void> {
 export async function assignRoleToUser(userId: string, roleId: string): Promise<void> {
   await apiClient.post<void>(`/rbac/users/${userId}/roles`, { roleId }, { auth: true });
 }
+
+export async function removeRoleFromUser(userId: string, roleId: string): Promise<void> {
+  await apiClient.delete<void>(`/rbac/users/${userId}/roles/${roleId}`, { auth: true });
+}

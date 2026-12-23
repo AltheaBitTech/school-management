@@ -474,7 +474,7 @@ export default function ClassesPage() {
                           </TableCell>
                           {canManage || canAssignSubstitute || canViewStudents ? (
                             <TableCell align="right">
-                              <Stack direction="row" spacing={1} justifyContent="flex-end">
+                              <Stack direction="row" spacing={1} justifyContent="flex-end" flexWrap="wrap" useFlexGap sx={{ '& .MuiButton-root': { whiteSpace: 'nowrap' } }}>
                                 {canViewStudents ? (
                                   <Button size="small" component={NextLink} href={studentsHref(schoolClass.id, section.id)}>
                                     View students

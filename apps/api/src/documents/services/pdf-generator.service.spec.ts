@@ -90,7 +90,8 @@ describe('pdf-generator.service', () => {
     expect(text).toContain('Anita Desai');
     expect(text).toContain('Rakesh Desai');
     expect(text).toContain('Roll No. 14');
-    expect(text).toContain('Class Grade 8, Section A');
+    expect(text).toContain('Grade 8, Section A');
+    expect(text).not.toContain('Class Grade');
     expect(text).toContain('for the purpose of scholarship application');
     expect(text).toContain('Meera Joshi');
     expect(text).toContain('Principal');
@@ -101,12 +102,16 @@ describe('pdf-generator.service', () => {
   it('omits the purpose clause when no purpose is given', async () => {
     const buffer = await generateCharacterCertificatePdf({
       ...common,
-      student: { name: 'Test Student', admissionNumber: 'ADM-002', conduct: 'Excellent', attendancePercentage: '94%' },
+      student: { name: 'Test Student', admissionNumber: 'ADM-002', guardianName: 'Parent Name', class: 'Class 9 - Section A', conduct: 'Excellent', attendancePercentage: '94%' },
     });
     const { text, pages } = await extract(buffer);
     expect(pages).toBe(1);
     expect(text).toContain('CHARACTER CERTIFICATE');
     expect(text).toContain('excellent character and conduct');
+    expect(text).toContain('child of Parent Name');
+    expect(text).toContain('of Class 9 - Section A');
+    expect(text).not.toContain('Class Class');
+    expect(text).not.toContain('son / daughter');
     expect(text).toContain('94%');
     expect(text).toContain('for official purposes');
     expectCleanText(text);

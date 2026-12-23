@@ -34,17 +34,17 @@ function templateContent(documentType: DocumentType, title: string): string {
  */
 export const DEFAULT_TEMPLATE_BODIES: Partial<Record<DocumentType, string>> = {
   [DocumentType.BONAFIDE_CERTIFICATE]: [
-    'TO WHOMSOEVER IT MAY CONCERN',
+    'TO WHOM IT MAY CONCERN',
     'This is to certify that **{{student.name}}**, bearing Admission No. **{{student.admissionNumber}}**, is a bonafide student of **{{organization.name}}**{{student.classLine}} for the academic year **{{student.academicYear}}**.',
     'This certificate is issued on {{generated.date}} at the request of the student for official purposes. We wish the student every success in future endeavours.',
   ].join('\n\n'),
   [DocumentType.CHARACTER_CERTIFICATE]: [
-    'TO WHOMSOEVER IT MAY CONCERN',
+    'TO WHOM IT MAY CONCERN',
     'This is to certify that **{{student.name}}**, Admission No. **{{student.admissionNumber}}**{{student.classLine}}, has been a student of **{{organization.name}}** and has demonstrated good character and conduct.',
     'This certificate is issued on {{generated.date}} for official purposes. We wish the student success in all future endeavours.',
   ].join('\n\n'),
   [DocumentType.EXPERIENCE_LETTER]: [
-    'TO WHOMSOEVER IT MAY CONCERN',
+    'TO WHOM IT MAY CONCERN',
     'This is to certify that **{{staff.name}}** (Employee Code: **{{staff.employeeCode}}**) has been employed with **{{organization.name}}** as **{{staff.designation}}** in the {{staff.department}} department since **{{staff.joiningDate}}**.',
     'During this tenure, {{staff.name}} performed the assigned duties with diligence and maintained professional conduct.',
     'This certificate is issued on {{generated.date}} at the request of the employee for official purposes. We wish the employee every success in future endeavours.',

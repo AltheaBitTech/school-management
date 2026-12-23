@@ -34,6 +34,7 @@ export default function CreateStaffPage() {
   const [mobile, setMobile] = useState('');
   const [designation, setDesignation] = useState('');
   const [departmentId, setDepartmentId] = useState('');
+  const [joiningDate, setJoiningDate] = useState('');
   const [roleId, setRoleId] = useState('');
   const [roles, setRoles] = useState<OrganizationRole[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -96,6 +97,7 @@ export default function CreateStaffPage() {
         mobile: mobile.trim() || undefined,
         designation: designation.trim() || undefined,
         departmentId: departmentId || undefined,
+        joiningDate: joiningDate || undefined,
       });
       showSuccess('Staff member created');
       router.push(roleId ? `/staff/${staff.id}?provisionRoleId=${roleId}` : `/staff/${staff.id}`);
@@ -197,6 +199,15 @@ export default function CreateStaffPage() {
             value={designation}
             onChange={(event) => setDesignation(event.target.value)}
             helperText="Display title on profile (e.g. Senior Teacher). Not used for login permissions."
+            fullWidth
+          />
+          <TextField
+            label="Joining date"
+            type="date"
+            value={joiningDate}
+            onChange={(event) => setJoiningDate(event.target.value)}
+            InputLabelProps={{ shrink: true }}
+            helperText="Needed before an experience letter or salary certificate can be generated."
             fullWidth
           />
           <TextField

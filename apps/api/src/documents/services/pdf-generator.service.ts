@@ -59,7 +59,9 @@ function unitPhrase(data: CommonDocumentData, unit?: string, subUnit?: string): 
   if (!unit) return '';
   const unitLabel = data.unitLabel ?? 'Class';
   const subUnitLabel = data.subUnitLabel ?? 'Section';
-  return subUnit ? `${unitLabel} ${unit}, ${subUnitLabel} ${subUnit}` : `${unitLabel} ${unit}`;
+  // Class names are often stored with their label already ("Class 9", "Grade 7").
+  const unitText = /^(class|grade|std|standard|program|course)\b/i.test(unit.trim()) ? unit.trim() : `${unitLabel} ${unit}`;
+  return subUnit ? `${unitText}, ${subUnitLabel} ${subUnit}` : unitText;
 }
 
 function purposeSentence(purpose: string | undefined, date: string): string {
@@ -86,12 +88,12 @@ export async function generateBonafidePdf(data: BonafideData): Promise<Buffer> {
   }
 
   const student = data.student;
-  writeParagraph(doc, 'TO WHOMSOEVER IT MAY CONCERN');
+  writeParagraph(doc, 'TO WHOM IT MAY CONCERN');
   const guardian = student.guardianName?.trim();
   writeRichParagraph(doc, [
     'This is to certify that ',
     b(student.name),
-    guardian ? ', son / daughter of ' : '',
+    guardian ? ', child of ' : '',
     guardian ? b(guardian) : '',
     ', bearing Admission No. ',
     b(student.admissionNumber),
@@ -129,17 +131,17 @@ export async function generateCharacterCertificatePdf(data: CharacterData): Prom
   }
 
   const student = data.student;
-  writeParagraph(doc, 'TO WHOMSOEVER IT MAY CONCERN');
+  writeParagraph(doc, 'TO WHOM IT MAY CONCERN');
   const guardian = student.guardianName?.trim();
   writeRichParagraph(doc, [
     'This is to certify that ',
     b(student.name),
-    guardian ? ', son / daughter of ' : '',
+    guardian ? ', child of ' : '',
     guardian ? b(guardian) : '',
     ', Admission No. ',
     b(student.admissionNumber),
-    student.class ? `, of ${data.unitLabel ?? 'Class'} ` : '',
-    student.class ? b(student.class) : '',
+    student.class ? ', of ' : '',
+    student.class ? b(unitPhrase(data, student.class)) : '',
     ', has been a student of ',
     b(data.organization.name),
     student.academicYear ? ' during the academic year ' : '',
@@ -174,7 +176,7 @@ export async function generateExperienceLetterPdf(data: ExperienceData): Promise
 
   const staff = data.staff;
   const periodEnd = staff.leavingDate ?? 'the present date';
-  writeParagraph(doc, 'TO WHOMSOEVER IT MAY CONCERN');
+  writeParagraph(doc, 'TO WHOM IT MAY CONCERN');
   writeRichParagraph(doc, [
     'This is to certify that ',
     b(staff.name),
@@ -222,7 +224,7 @@ export async function generateSalaryCertificatePdf(data: SalaryData): Promise<Bu
   }
 
   const staff = data.staff;
-  writeParagraph(doc, 'TO WHOMSOEVER IT MAY CONCERN');
+  writeParagraph(doc, 'TO WHOM IT MAY CONCERN');
   writeRichParagraph(doc, [
     'This is to certify that ',
     b(staff.name),

@@ -24,6 +24,7 @@ import { ApiError } from '@/lib/api/client';
 import { useCan } from '@/lib/auth/use-can';
 import { getStaffDisplayName, listStaff, type StaffMember } from '@/lib/staff/staff-client';
 import { getStudentDisplayName, listStudents, type Student } from '@/lib/students/students-client';
+import { listClasses, type SchoolClass } from '@/lib/classes/classes-client';
 import {
   addEventParticipant,
   archiveEvent,
@@ -53,6 +54,8 @@ export default function EventDetailPage() {
   const [students, setStudents] = useState<Student[]>([]);
   const [participantType, setParticipantType] = useState<EventParticipantType>('STAFF');
   const [participantId, setParticipantId] = useState('');
+  const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [bulkSectionId, setBulkSectionId] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isActing, setIsActing] = useState(false);
   const [isForbidden, setIsForbidden] = useState(false);
@@ -80,6 +83,8 @@ export default function EventDetailPage() {
         ]);
         if (!cancelled && staffResult.status === 'fulfilled') setStaff(staffResult.value.data);
         if (!cancelled && studentResult.status === 'fulfilled') setStudents(studentResult.value.data);
+        const classList = await listClasses({ status: 'ACTIVE' }).catch(() => [] as SchoolClass[]);
+        if (!cancelled) setClasses(classList);
       } catch (error) {
         if (cancelled) return;
         if (error instanceof ApiError && error.statusCode === 403) setIsForbidden(true);
@@ -111,6 +116,39 @@ export default function EventDetailPage() {
     try { await addEventParticipant(event.id, { participantType, participantId }); setEvent(await getEvent(event.id)); setParticipantId(''); setSuccessMessage('Participant added.'); }
     catch (error) { setErrorMessage(error instanceof Error ? error.message : 'Failed to add participant'); }
     finally { setIsActing(false); }
+  }
+
+  async function addSectionStudents(): Promise<void> {
+    if (!event || !bulkSectionId) return;
+    setIsActing(true); setErrorMessage(null); setSuccessMessage(null);
+    try {
+      const existing = new Set(
+        event.participants.filter((p) => p.participantType === 'STUDENT').map((p) => p.participantId),
+      );
+      const sectionStudents: Student[] = [];
+      for (let page = 1; page <= 20; page += 1) {
+        const result = await listStudents({ page, pageSize: 100, status: 'ACTIVE', sectionId: bulkSectionId });
+        sectionStudents.push(...result.data);
+        if (result.data.length < 100) break;
+      }
+      const pending = sectionStudents.filter((student) => !existing.has(student.id));
+      let added = 0;
+      for (const student of pending) {
+        await addEventParticipant(event.id, { participantType: 'STUDENT', participantId: student.id });
+        added += 1;
+      }
+      setEvent(await getEvent(event.id));
+      setSuccessMessage(
+        sectionStudents.length === 0
+          ? 'No active students are enrolled in that section.'
+          : `Added ${added} student${added === 1 ? '' : 's'}. ${sectionStudents.length - added} already invited.`,
+      );
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to add the section');
+      await getEvent(eventId).then(setEvent).catch(() => undefined);
+    } finally {
+      setIsActing(false);
+    }
   }
 
   async function removeParticipant(id: string): Promise<void> {
@@ -167,6 +205,32 @@ export default function EventDetailPage() {
           {studentCount} students, {staffCount} staff
         </Typography>
         {canManageParticipants && editable && <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}><TextField select label="Type" value={participantType} onChange={(input) => { setParticipantType(input.target.value as EventParticipantType); setParticipantId(''); }} sx={{ minWidth: 140 }}><MenuItem value="STAFF">Staff</MenuItem><MenuItem value="STUDENT">Student</MenuItem></TextField><TextField select label="Participant" value={participantId} onChange={(input) => setParticipantId(input.target.value)} sx={{ minWidth: 260 }}><MenuItem value="">Select participant</MenuItem>{participantOptions.map((item) => <MenuItem key={item.id} value={item.id}>{participantType === 'STAFF' ? getStaffDisplayName(item as StaffMember) : getStudentDisplayName(item as Student)}</MenuItem>)}</TextField><Button variant="outlined" disabled={!participantId || isActing} onClick={() => void addParticipant()}>Add</Button></Stack>}
+        {canManageParticipants && editable && classes.length > 0 ? (
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 1.5 }}>
+            <TextField
+              select
+              label="Add a whole section"
+              value={bulkSectionId}
+              onChange={(input) => setBulkSectionId(input.target.value)}
+              sx={{ minWidth: 260 }}
+              helperText="Invites every active student in the section who is not already a participant."
+            >
+              <MenuItem value="">Select section</MenuItem>
+              {classes.flatMap((schoolClass) =>
+                schoolClass.sections
+                  .filter((section) => section.status === 'ACTIVE')
+                  .map((section) => (
+                    <MenuItem key={section.id} value={section.id}>
+                      {schoolClass.name} - {section.name} ({section.studentCount})
+                    </MenuItem>
+                  )),
+              )}
+            </TextField>
+            <Button variant="outlined" disabled={!bulkSectionId || isActing} onClick={() => void addSectionStudents()} sx={{ alignSelf: { sm: 'flex-start' } }}>
+              Add section
+            </Button>
+          </Stack>
+        ) : null}
         {event.participants.length === 0 ? (
           <Typography color="text.secondary">No participants assigned.</Typography>
         ) : (

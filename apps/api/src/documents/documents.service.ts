@@ -1030,7 +1030,12 @@ export class DocumentsService {
     }
     const defaultBody = documentType ? DEFAULT_TEMPLATE_BODIES[documentType] : undefined;
     const renderedDefault = defaultBody ? renderStoredTemplate(JSON.stringify({ title: 'x', body: defaultBody }), variables)?.body : undefined;
-    const isStandardWording = !rendered.body || (renderedDefault !== undefined && rendered.body === renderedDefault);
+    // A body with no letters or digits (for example a stray ",") is treated as empty.
+    const hasText = /[\p{L}\p{N}]/u.test(rendered.body ?? '');
+    // Templates saved before the salutation change still carry the old default text.
+    const normalize = (text: string | undefined) => text?.replace(/TO WHOMSOEVER IT MAY CONCERN/g, 'TO WHOM IT MAY CONCERN');
+    const isStandardWording =
+      !hasText || (renderedDefault !== undefined && normalize(rendered.body) === normalize(renderedDefault));
     return {
       heading: rendered.title || undefined,
       body: isStandardWording ? undefined : rendered.body,

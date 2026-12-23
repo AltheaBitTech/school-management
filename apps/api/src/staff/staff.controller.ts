@@ -190,6 +190,19 @@ export class StaffController {
     return { data: this.staffService.toDto(staff) };
   }
 
+  @Post(':id/reactivate')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('staff.deactivate')
+  @ApiOperation({ summary: 'Reactivate an offboarded staff member' })
+  @ApiOkResponse({ type: StaffResponseDto })
+  async reactivate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const staff = await this.staffService.reactivate(user.organizationId, id);
+    return { data: this.staffService.toDto(staff) };
+  }
+
   @Post(':id/provision-login')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('user.create', 'role.assign')

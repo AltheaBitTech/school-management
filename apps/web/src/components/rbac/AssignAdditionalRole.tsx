@@ -13,16 +13,24 @@ import { FormEvent, useState, type ReactNode } from 'react';
 import { useOptionalAuthSession } from '@/components/providers/AuthSessionProvider';
 import { useAppSnackbar } from '@/components/providers/AppSnackbarProvider';
 import { filterStaffAssignableRoles } from '@/lib/rbac/staff-assignable-roles';
-import { assignRoleToUser, listOrganizationRoles, type OrganizationRole } from '@/lib/rbac/roles-client';
+import {
+  assignRoleToUser,
+  listOrganizationRoles,
+  removeRoleFromUser,
+  type OrganizationRole,
+} from '@/lib/rbac/roles-client';
 
 export function AssignAdditionalRole({
   userId,
   assignedRoleIds = [],
+  assignedRoles = [],
   onAssigned,
   label = 'Assign another role',
 }: {
   userId?: string | null;
   assignedRoleIds?: string[];
+  /** Names for the assigned roles, used by the remove control. */
+  assignedRoles?: Array<{ id: string; name: string }>;
   onAssigned?: () => void;
   label?: string;
 }) {
@@ -34,9 +42,28 @@ export function AssignAdditionalRole({
   const [roleId, setRoleId] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [removeRoleId, setRemoveRoleId] = useState('');
+  const [isRemoving, setIsRemoving] = useState(false);
+  const removableRoles = assignedRoles.filter((role) => assignedRoleIds.includes(role.id));
 
   if (!canAssign || !userId) {
     return null;
+  }
+
+  async function handleRemove(): Promise<void> {
+    if (!userId || !removeRoleId) return;
+    setIsRemoving(true);
+    setErrorMessage(null);
+    try {
+      await removeRoleFromUser(userId, removeRoleId);
+      showSuccess('Role removed. It no longer appears the next time that person signs in.');
+      setRemoveRoleId('');
+      onAssigned?.();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Could not remove the role');
+    } finally {
+      setIsRemoving(false);
+    }
   }
 
   async function openDialog(): Promise<void> {
@@ -79,9 +106,46 @@ export function AssignAdditionalRole({
 
   return (
     <>
-      <Button variant="outlined" size="small" onClick={() => void openDialog()}>
-        {label}
-      </Button>
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+        <Button variant="outlined" size="small" onClick={() => void openDialog()}>
+          {label}
+        </Button>
+        {removableRoles.length > 1 ? (
+          <Button variant="text" size="small" color="error" onClick={() => { setErrorMessage(null); setRemoveRoleId(removableRoles[0]?.id ?? ''); }}>
+            Remove a role
+          </Button>
+        ) : null}
+      </Stack>
+      <Dialog open={Boolean(removeRoleId)} onClose={() => setRemoveRoleId('')} fullWidth maxWidth="xs">
+        <DialogTitle>Remove a role</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <TextField
+              select
+              label="Role to remove"
+              value={removeRoleId}
+              onChange={(event) => setRemoveRoleId(event.target.value)}
+              fullWidth
+              helperText="The person keeps their other roles. At least one role must remain."
+            >
+              {removableRoles.map((role) => (
+                <MenuItem key={role.id} value={role.id}>
+                  {role.name}
+                </MenuItem>
+              ))}
+            </TextField>
+            {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button type="button" onClick={() => setRemoveRoleId('')}>
+            Cancel
+          </Button>
+          <Button type="button" variant="contained" color="error" disabled={isRemoving} onClick={() => void handleRemove()}>
+            {isRemoving ? 'Removing…' : 'Remove role'}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs">
         <BoxForm onSubmit={handleSubmit}>
           <DialogTitle>Assign another role</DialogTitle>

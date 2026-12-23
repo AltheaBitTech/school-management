@@ -48,6 +48,9 @@ export default function NewStudentPage() {
       : null;
   const [guardianName, setGuardianName] = useState('');
   const [guardianPhone, setGuardianPhone] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const dateOfBirthError = dateOfBirth && dateOfBirth > todayIso ? 'Date of birth cannot be in the future' : null;
   const [loginEmail, setLoginEmail] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<StudentProfileField, string>>>({});
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -87,6 +90,7 @@ export default function NewStudentPage() {
       nextLastNameError ||
       Object.keys(profileErrors).length > 0 ||
       nextEmailError ||
+      dateOfBirthError ||
       (showTerms && termError)
     ) {
       setErrorMessage('Fill the highlighted fields before creating the student.');
@@ -105,6 +109,7 @@ export default function NewStudentPage() {
         ...(showTerms && parsedTerm !== null ? { currentTerm: parsedTerm } : {}),
         guardianName: guardianName.trim(),
         guardianPhone: guardianPhone.trim(),
+        ...(dateOfBirth ? { dateOfBirth } : {}),
       });
       try {
         const invite = await provisionStudentLogin(student.id, loginEmail.trim());
@@ -200,6 +205,17 @@ export default function NewStudentPage() {
             required
             error={Boolean(emailError)}
             helperText={emailError ?? 'Used to send the student sign-in invite, the same way staff receive one'}
+            fullWidth
+          />
+          <TextField
+            label="Date of birth"
+            type="date"
+            value={dateOfBirth}
+            onChange={(event) => setDateOfBirth(event.target.value)}
+            InputLabelProps={{ shrink: true }}
+            inputProps={{ max: todayIso }}
+            error={Boolean(dateOfBirthError)}
+            helperText={dateOfBirthError ?? 'Optional. Printed on the student ID card.'}
             fullWidth
           />
         </FormSection>

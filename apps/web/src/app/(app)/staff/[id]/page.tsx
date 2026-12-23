@@ -53,6 +53,7 @@ import { filterStaffAssignableRoles } from '@/lib/rbac/staff-assignable-roles';
 import { listOrganizationRoles, type OrganizationRole } from '@/lib/rbac/roles-client';
 import {
   deactivateStaff,
+  reactivateStaff,
   getStaff,
   getStaffDisplayName,
   getStaffInitials,
@@ -315,6 +316,21 @@ export default function StaffDetailPage() {
     }
   }
 
+  async function handleReactivate(): Promise<void> {
+    if (!staff) return;
+    setIsDeactivating(true);
+    setErrorMessage(null);
+    try {
+      const updated = await reactivateStaff(staff.id);
+      setStaff(updated);
+      showSuccess('Staff member reactivated');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to reactivate staff member');
+    } finally {
+      setIsDeactivating(false);
+    }
+  }
+
   if (isForbidden) {
     return <ForbiddenState />;
   }
@@ -366,6 +382,11 @@ export default function StaffDetailPage() {
           {canDeactivate && staff.employmentStatus !== 'OFFBOARDED' ? (
             <Button color="warning" onClick={() => setDeactivateConfirmOpen(true)} disabled={isDeactivating}>
               {isDeactivating ? 'Deactivating…' : 'Deactivate'}
+            </Button>
+          ) : null}
+          {canDeactivate && staff.employmentStatus === 'OFFBOARDED' ? (
+            <Button variant="contained" onClick={() => void handleReactivate()} disabled={isDeactivating}>
+              {isDeactivating ? 'Reactivating…' : 'Reactivate'}
             </Button>
           ) : null}
         </>
@@ -442,6 +463,7 @@ export default function StaffDetailPage() {
               <AssignAdditionalRole
                 userId={staff.userId}
                 assignedRoleIds={assignedRoleIds}
+                assignedRoles={staff.loginRoles ?? (staff.loginRole ? [staff.loginRole] : [])}
                 onAssigned={() => {
                   void getStaff(staff.id).then(setStaff).catch(() => undefined);
                 }}

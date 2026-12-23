@@ -2,6 +2,11 @@
 
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import TextField from '@mui/material/TextField';
 import Stack from '@mui/material/Stack';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -12,6 +17,8 @@ import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
 import RequestQuoteOutlined from '@mui/icons-material/RequestQuoteOutlined';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useAppSnackbar } from '@/components/providers/AppSnackbarProvider';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
 import { AppTable, EmptyState, LoadingState } from '@/components/ui/AppTable';
 import { ListPageShell } from '@/components/ui/ListPageShell';
@@ -22,6 +29,8 @@ import {
   formatCurrency,
   formatFeeDate,
   listFeeStructures,
+  setFeeStructureActive,
+  updateFeeStructure,
   type FeeStructure,
 } from '@/lib/fees/fees-client';
 
@@ -31,6 +40,15 @@ export default function FeeStructuresPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
+  const [editing, setEditing] = useState<FeeStructure | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editAmount, setEditAmount] = useState('');
+  const [editDueDate, setEditDueDate] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [deactivating, setDeactivating] = useState<FeeStructure | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const { showSuccess } = useAppSnackbar();
 
   useEffect(() => {
     let cancelled = false;
@@ -65,7 +83,57 @@ export default function FeeStructuresPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
+
+  function openEdit(structure: FeeStructure): void {
+    setEditing(structure);
+    setEditName(structure.name);
+    setEditAmount(String(structure.amount));
+    setEditDueDate(structure.dueDate ? structure.dueDate.slice(0, 10) : '');
+    setEditError(null);
+  }
+
+  async function saveEdit(): Promise<void> {
+    if (!editing) return;
+    const amount = Number(editAmount);
+    if (!editName.trim()) {
+      setEditError('Name is required');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setEditError('Amount must be greater than zero');
+      return;
+    }
+    setIsSaving(true);
+    setEditError(null);
+    try {
+      await updateFeeStructure(editing.id, {
+        name: editName.trim(),
+        amount,
+        ...(editDueDate ? { dueDate: editDueDate } : {}),
+      });
+      showSuccess('Fee structure updated. Existing assignments keep their original amount.');
+      setEditing(null);
+      setReloadKey((key) => key + 1);
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : 'Failed to update fee structure');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function toggleStatus(structure: FeeStructure): Promise<void> {
+    setErrorMessage(null);
+    try {
+      await setFeeStructureActive(structure.id, structure.status !== 'ACTIVE');
+      showSuccess(structure.status === 'ACTIVE' ? 'Fee structure deactivated' : 'Fee structure reactivated');
+      setDeactivating(null);
+      setReloadKey((key) => key + 1);
+    } catch (error) {
+      setDeactivating(null);
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to change fee structure status');
+    }
+  }
 
   if (isForbidden) {
     return <ForbiddenState />;
@@ -117,6 +185,7 @@ export default function FeeStructuresPage() {
               <TableCell>Amount</TableCell>
               <TableCell>Period</TableCell>
               <TableCell>Status</TableCell>
+              {canCreate ? <TableCell align="right">Actions</TableCell> : null}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -132,11 +201,73 @@ export default function FeeStructuresPage() {
                 <TableCell>
                   <StatusChip status={structure.status} />
                 </TableCell>
+                {canCreate ? (
+                  <TableCell align="right">
+                    <Stack direction="row" spacing={1} justifyContent="flex-end">
+                      <Button size="small" onClick={() => openEdit(structure)}>
+                        Edit
+                      </Button>
+                      {structure.status === 'ACTIVE' ? (
+                        <Button size="small" color="warning" onClick={() => setDeactivating(structure)}>
+                          Deactivate
+                        </Button>
+                      ) : (
+                        <Button size="small" onClick={() => void toggleStatus(structure)}>
+                          Reactivate
+                        </Button>
+                      )}
+                    </Stack>
+                  </TableCell>
+                ) : null}
               </TableRow>
             ))}
           </TableBody>
         </AppTable>
       ) : null}
+
+      <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} fullWidth maxWidth="xs">
+        <DialogTitle>Edit fee structure</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <TextField label="Name *" value={editName} onChange={(event) => setEditName(event.target.value)} fullWidth />
+            <TextField
+              label="Amount *"
+              value={editAmount}
+              onChange={(event) => setEditAmount(event.target.value)}
+              inputProps={{ inputMode: 'decimal' }}
+              helperText="Existing student assignments keep the amount they were assigned with."
+              fullWidth
+            />
+            <TextField
+              label="Due date"
+              type="date"
+              value={editDueDate}
+              onChange={(event) => setEditDueDate(event.target.value)}
+              InputLabelProps={{ shrink: true }}
+              fullWidth
+            />
+            {editError ? <Alert severity="error">{editError}</Alert> : null}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditing(null)}>Cancel</Button>
+          <Button variant="contained" disabled={isSaving} onClick={() => void saveEdit()}>
+            {isSaving ? 'Saving…' : 'Save changes'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deactivating)}
+        title="Deactivate fee structure?"
+        description={`${deactivating?.name ?? 'This structure'} can no longer be assigned to students. Existing assignments and payments stay as they are.`}
+        confirmLabel="Deactivate"
+        confirmColor="warning"
+        onCancel={() => setDeactivating(null)}
+        onConfirm={() => {
+          if (deactivating) void toggleStatus(deactivating);
+        }}
+      />
     </ListPageShell>
   );
 }

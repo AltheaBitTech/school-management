@@ -78,6 +78,50 @@ export class ExamsService {
     return toExamDetailDto(exam, eligibleStudentCount);
   }
 
+  /** Released results for one student, for the student profile Results tab. */
+  async listStudentResults(organizationId: string, studentId: string) {
+    const student = await this.prisma.student.findFirst({
+      where: { id: studentId, organizationId },
+      select: { id: true },
+    });
+    if (!student) {
+      throw new NotFoundException({ code: 'STUDENT_NOT_FOUND', message: 'Student not found' });
+    }
+    const attempts = await this.prisma.examAttempt.findMany({
+      where: {
+        organizationId,
+        studentId,
+        exam: { resultsPublishedAt: { not: null } },
+      },
+      orderBy: { submittedAt: 'desc' },
+      select: {
+        id: true,
+        status: true,
+        score: true,
+        correctCount: true,
+        submittedAt: true,
+        exam: { select: { id: true, title: true, subject: true, totalMarks: true, passMarks: true, endAt: true } },
+      },
+    });
+    return attempts.map((attempt) => {
+      const score = attempt.score === null ? null : Number(attempt.score);
+      const passMarks = attempt.exam.passMarks === null ? null : Number(attempt.exam.passMarks);
+      return {
+        attemptId: attempt.id,
+        examId: attempt.exam.id,
+        title: attempt.exam.title,
+        subject: attempt.exam.subject,
+        status: attempt.status,
+        score,
+        totalMarks: Number(attempt.exam.totalMarks),
+        passMarks,
+        passed: score !== null && passMarks !== null ? score >= passMarks : null,
+        submittedAt: attempt.submittedAt?.toISOString() ?? null,
+        examEndedAt: attempt.exam.endAt.toISOString(),
+      };
+    });
+  }
+
   async create(organizationId: string, actor: AuthenticatedUser, dto: CreateExamDto) {
     const startAt = new Date(dto.startAt);
     const endAt = new Date(dto.endAt);

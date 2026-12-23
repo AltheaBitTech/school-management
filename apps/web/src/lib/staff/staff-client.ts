@@ -117,6 +117,11 @@ export async function deactivateStaff(id: string): Promise<StaffMember> {
   return response.data;
 }
 
+export async function reactivateStaff(id: string): Promise<StaffMember> {
+  const response = await apiClient.post<StaffResponse>(`/staff/${id}/reactivate`);
+  return response.data;
+}
+
 export interface ProvisionStaffLoginInput {
   email: string;
   roleId: string;

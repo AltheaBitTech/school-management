@@ -57,6 +57,16 @@ export class ExamsController {
     return { data: await this.examsService.create(user.organizationId, user, dto) };
   }
 
+  @Get('students/:studentId/results')
+  @RequirePermissions('exam.view')
+  @ApiOperation({ summary: 'Released exam results for one student' })
+  async studentResults(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+  ) {
+    return { data: await this.examsService.listStudentResults(user.organizationId, studentId) };
+  }
+
   @Get(':id')
   @RequirePermissions('exam.view')
   @ApiOperation({ summary: 'Exam with questions (including answers) and assigned students' })
