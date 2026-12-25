@@ -24,6 +24,7 @@ import { ApiError } from '@/lib/api/client';
 import { useCan } from '@/lib/auth/use-can';
 import {
   assignStudentFee,
+  assignStudentFeeBulk,
   formatCurrency,
   formatFeeDate,
   formatStudentFeeStatus,
@@ -38,6 +39,7 @@ import {
   type StudentFeeStatus,
 } from '@/lib/fees/fees-client';
 import { getStudentDisplayName } from '@/lib/students/students-client';
+import { listClasses, type SchoolClass } from '@/lib/classes/classes-client';
 
 export default function StudentFeesPage() {
   return (
@@ -58,6 +60,11 @@ function StudentFeesPageContent() {
   const [studentId, setStudentId] = useState(studentFilter);
   const [feeStructureId, setFeeStructureId] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [bulkClassId, setBulkClassId] = useState('');
+  const [bulkSectionId, setBulkSectionId] = useState('');
+  const [bulkFeeStructureId, setBulkFeeStructureId] = useState('');
+  const [isBulkSubmitting, setIsBulkSubmitting] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StudentFeeStatus | ''>('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -119,6 +126,11 @@ function StudentFeesPageContent() {
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!canAssign) return;
+    void listClasses({ status: 'ACTIVE' }).then(setClasses).catch(() => undefined);
+  }, [canAssign]);
+
   async function handleAssign(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!studentId || !feeStructureId) {
@@ -146,6 +158,27 @@ function StudentFeesPageContent() {
     }
   }
 
+  async function handleBulkAssign(): Promise<void> {
+    if (!bulkClassId || !bulkFeeStructureId) {
+      setErrorMessage('Select a class and a fee structure.');
+      return;
+    }
+    setIsBulkSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const result = await assignStudentFeeBulk({
+        feeStructureId: bulkFeeStructureId,
+        ...(bulkSectionId ? { sectionId: bulkSectionId } : { classId: bulkClassId }),
+      });
+      showSuccess(`Assigned ${result.assigned}. Skipped ${result.skipped} who already had this fee.`);
+      await loadData();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to assign the fee');
+    } finally {
+      setIsBulkSubmitting(false);
+    }
+  }
+
   if (isForbidden) {
     return <ForbiddenState />;
   }
@@ -166,7 +199,7 @@ function StudentFeesPageContent() {
         label="Status"
         value={statusFilter}
         onChange={(event) => setStatusFilter(event.target.value as StudentFeeStatus | '')}
-        sx={{ maxWidth: 260 }}
+        sx={{ minWidth: 220, maxWidth: 260 }}
       >
         <MenuItem value="">All statuses</MenuItem>
         {STUDENT_FEE_STATUSES.map((status) => (
@@ -236,6 +269,46 @@ function StudentFeesPageContent() {
           </FormActions>
         </Stack>
       </FormSection> : null}
+      {canAssign ? (
+        <FormSection title="Assign fee to a class or section">
+          <Stack
+            spacing={2}
+            component="form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleBulkAssign();
+            }}
+          >
+            <TextField select label="Class" value={bulkClassId} onChange={(e) => { setBulkClassId(e.target.value); setBulkSectionId(''); }} fullWidth>
+              <MenuItem value="">Select class</MenuItem>
+              {classes.map((schoolClass) => (
+                <MenuItem key={schoolClass.id} value={schoolClass.id}>{schoolClass.name}</MenuItem>
+              ))}
+            </TextField>
+            <TextField select label="Section" value={bulkSectionId} onChange={(e) => setBulkSectionId(e.target.value)} fullWidth helperText="Leave empty to assign every section in the class.">
+              <MenuItem value="">All sections</MenuItem>
+              {(classes.find((schoolClass) => schoolClass.id === bulkClassId)?.sections ?? [])
+                .filter((section) => section.status === 'ACTIVE')
+                .map((section) => (
+                  <MenuItem key={section.id} value={section.id}>{section.name}</MenuItem>
+                ))}
+            </TextField>
+            <TextField select label="Fee structure" value={bulkFeeStructureId} onChange={(e) => setBulkFeeStructureId(e.target.value)} required fullWidth>
+              <MenuItem value="">Select fee structure</MenuItem>
+              {structures.map((structure) => (
+                <MenuItem key={structure.id} value={structure.id}>
+                  {structure.name} — {formatCurrency(structure.amount)}
+                </MenuItem>
+              ))}
+            </TextField>
+            <FormActions>
+              <Button type="submit" variant="contained" disabled={isBulkSubmitting || !bulkClassId || !bulkFeeStructureId}>
+                {isBulkSubmitting ? 'Assigning…' : 'Assign to class or section'}
+              </Button>
+            </FormActions>
+          </Stack>
+        </FormSection>
+      ) : null}
 
       {isLoading ? <LoadingState label="Loading student fees" columnCount={8} /> : null}
 

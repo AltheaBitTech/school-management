@@ -56,6 +56,7 @@ export default function EventDetailPage() {
   const [participantId, setParticipantId] = useState('');
   const [classes, setClasses] = useState<SchoolClass[]>([]);
   const [bulkSectionId, setBulkSectionId] = useState('');
+  const [bulkClassId, setBulkClassId] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isActing, setIsActing] = useState(false);
   const [isForbidden, setIsForbidden] = useState(false);
@@ -78,7 +79,7 @@ export default function EventDetailPage() {
           setOrganizationTimezone(organization.timezone);
         }
         const [staffResult, studentResult] = await Promise.allSettled([
-          listStaff({ page: 1, pageSize: 100, employmentStatus: 'ACTIVE', sortBy: 'firstName', sortOrder: 'asc' }),
+          listStaff({ page: 1, pageSize: 100, employmentStatus: 'ACTIVE', sortBy: 'firstName', sortOrder: 'asc', excludeParents: true }),
           listStudents({ page: 1, pageSize: 100, status: 'ACTIVE' }),
         ]);
         if (!cancelled && staffResult.status === 'fulfilled') setStaff(staffResult.value.data);
@@ -145,6 +146,60 @@ export default function EventDetailPage() {
       );
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Failed to add the section');
+      await getEvent(eventId).then(setEvent).catch(() => undefined);
+    } finally {
+      setIsActing(false);
+    }
+  }
+
+  async function addStudents(label: string, load: () => Promise<Student[]>): Promise<void> {
+    if (!event) return;
+    setIsActing(true); setErrorMessage(null); setSuccessMessage(null);
+    try {
+      const existing = new Set(
+        event.participants.filter((p) => p.participantType === 'STUDENT').map((p) => p.participantId),
+      );
+      const studentsToAdd = await load();
+      const pending = studentsToAdd.filter((student) => !existing.has(student.id));
+      for (const student of pending) {
+        await addEventParticipant(event.id, { participantType: 'STUDENT', participantId: student.id });
+      }
+      setEvent(await getEvent(event.id));
+      setSuccessMessage(`Added ${pending.length} student${pending.length === 1 ? '' : 's'} from ${label}. ${studentsToAdd.length - pending.length} already invited.`);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to add participants');
+      await getEvent(eventId).then(setEvent).catch(() => undefined);
+    } finally {
+      setIsActing(false);
+    }
+  }
+
+  async function loadActiveStudents(sectionId?: string): Promise<Student[]> {
+    const collected: Student[] = [];
+    for (let page = 1; page <= 20; page += 1) {
+      const result = await listStudents({ page, pageSize: 100, status: 'ACTIVE', ...(sectionId ? { sectionId } : {}) });
+      collected.push(...result.data);
+      if (result.data.length < 100) break;
+    }
+    return collected;
+  }
+
+  async function addClassTeachers(): Promise<void> {
+    if (!event) return;
+    setIsActing(true); setErrorMessage(null); setSuccessMessage(null);
+    try {
+      const existing = new Set(
+        event.participants.filter((p) => p.participantType === 'STAFF').map((p) => p.participantId),
+      );
+      const teacherIds = [...new Set(classes.flatMap((schoolClass) => schoolClass.sections.map((section) => section.classTeacherId).filter((id): id is string => Boolean(id))))];
+      const pending = teacherIds.filter((id) => !existing.has(id));
+      for (const staffId of pending) {
+        await addEventParticipant(event.id, { participantType: 'STAFF', participantId: staffId });
+      }
+      setEvent(await getEvent(event.id));
+      setSuccessMessage(`Added ${pending.length} class teacher${pending.length === 1 ? '' : 's'}.`);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to add class teachers');
       await getEvent(eventId).then(setEvent).catch(() => undefined);
     } finally {
       setIsActing(false);
@@ -228,6 +283,36 @@ export default function EventDetailPage() {
             </TextField>
             <Button variant="outlined" disabled={!bulkSectionId || isActing} onClick={() => void addSectionStudents()} sx={{ alignSelf: { sm: 'flex-start' } }}>
               Add section
+            </Button>
+          </Stack>
+        ) : null}
+        {canManageParticipants && editable && classes.length > 0 ? (
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 1.5 }} flexWrap="wrap" useFlexGap>
+            <TextField select label="Add a whole class" value={bulkClassId} onChange={(input) => setBulkClassId(input.target.value)} sx={{ minWidth: 220 }}>
+              <MenuItem value="">Select class</MenuItem>
+              {classes.map((schoolClass) => (
+                <MenuItem key={schoolClass.id} value={schoolClass.id}>{schoolClass.name}</MenuItem>
+              ))}
+            </TextField>
+            <Button
+              variant="outlined"
+              disabled={!bulkClassId || isActing}
+              onClick={() => {
+                const schoolClass = classes.find((item) => item.id === bulkClassId);
+                const sectionIds = new Set((schoolClass?.sections ?? []).map((section) => section.id));
+                void addStudents(schoolClass?.name ?? 'the class', async () => {
+                  const all = await loadActiveStudents();
+                  return all.filter((student) => student.sectionId && sectionIds.has(student.sectionId));
+                });
+              }}
+            >
+              Add class
+            </Button>
+            <Button variant="outlined" disabled={isActing} onClick={() => void addStudents('all classes', () => loadActiveStudents())}>
+              Add all students
+            </Button>
+            <Button variant="outlined" disabled={isActing} onClick={() => void addClassTeachers()}>
+              Add class teachers
             </Button>
           </Stack>
         ) : null}

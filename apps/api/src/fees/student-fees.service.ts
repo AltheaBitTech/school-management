@@ -21,6 +21,7 @@ import { buildPaginationMeta } from '../common/dto/pagination-query.dto';
 import type { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { FEE_ERROR_CODES } from './constants/fee.constants';
+import { AssignStudentFeeBulkDto } from './dto/assign-student-fee-bulk.dto';
 import { CreateStudentFeeDto } from './dto/create-student-fee.dto';
 import { ListStudentFeesQueryDto } from './dto/list-student-fees-query.dto';
 import { RecordFeePaymentDto } from './dto/record-fee-payment.dto';
@@ -136,16 +137,86 @@ export class StudentFeesService {
       dto.feeStructureId,
     );
 
+    const alreadyAssigned = await this.prisma.studentFee.findFirst({
+      where: {
+        organizationId: actor.organizationId,
+        studentId: student.id,
+        feeStructureId: feeStructure.id,
+      },
+      select: { id: true },
+    });
+    if (alreadyAssigned) {
+      throw new ConflictException({
+        code: FEE_ERROR_CODES.STUDENT_FEE_ALREADY_ASSIGNED,
+        message: 'This fee is already assigned to the student',
+      });
+    }
+
     const assignedAmount = dto.amount !== undefined
       ? toFeeDecimal(dto.amount)
       : feeStructure.amount;
     const dueDate = parseOptionalFeeDate(dto.dueDate, 'Due date');
 
+    return this.createAssignment(actor, student.id, feeStructure.id, assignedAmount, dueDate, options);
+  }
+
+  /** Assigns one fee structure to every active student in a class or section, skipping students who already have it. */
+  async assignBulk(
+    actor: AuthenticatedUser,
+    dto: AssignStudentFeeBulkDto,
+    options?: { requestId?: string },
+  ): Promise<{ assigned: number; skipped: number }> {
+    if (!dto.sectionId && !dto.classId) {
+      throw new BadRequestException({
+        code: 'FEE_BULK_TARGET_REQUIRED',
+        message: 'Choose a class or a section',
+      });
+    }
+    const feeStructure = await this.feeStructuresService.assertActiveFeeStructure(
+      actor.organizationId,
+      dto.feeStructureId,
+    );
+    const students = await this.prisma.student.findMany({
+      where: {
+        organizationId: actor.organizationId,
+        status: StudentStatus.ACTIVE,
+        ...(dto.sectionId ? { sectionId: dto.sectionId } : {}),
+        ...(dto.classId ? { sectionRef: { classId: dto.classId } } : {}),
+      },
+      select: { id: true },
+    });
+    const existing = await this.prisma.studentFee.findMany({
+      where: {
+        organizationId: actor.organizationId,
+        feeStructureId: feeStructure.id,
+        studentId: { in: students.map((student) => student.id) },
+      },
+      select: { studentId: true },
+    });
+    const already = new Set(existing.map((row) => row.studentId));
+    const dueDate = parseOptionalFeeDate(dto.dueDate, 'Due date');
+    let assigned = 0;
+    for (const student of students) {
+      if (already.has(student.id)) continue;
+      await this.createAssignment(actor, student.id, feeStructure.id, feeStructure.amount, dueDate, options);
+      assigned += 1;
+    }
+    return { assigned, skipped: students.length - assigned };
+  }
+
+  private async createAssignment(
+    actor: AuthenticatedUser,
+    studentId: string,
+    feeStructureId: string,
+    assignedAmount: Prisma.Decimal,
+    dueDate: Date | null,
+    options?: { requestId?: string },
+  ): Promise<StudentFeeWithRelations> {
     const studentFee = await this.prisma.studentFee.create({
       data: {
         organizationId: actor.organizationId,
-        studentId: student.id,
-        feeStructureId: feeStructure.id,
+        studentId,
+        feeStructureId,
         amount: assignedAmount,
         dueDate,
         status: StudentFeeStatus.PENDING,

@@ -20,12 +20,15 @@ import {
   validateOptionalNonNegativeAmount,
   validateRequiredMinMaxLength,
 } from '@/lib/forms/validators';
+import { useCan } from '@/lib/auth/use-can';
 import { listDepartments, type Department } from '@/lib/departments/departments-client';
 import { getStaffDisplayName, listStaff, type StaffMember } from '@/lib/staff/staff-client';
 
 export default function NewAssetPage() {
   const router = useRouter();
   const { showSuccess } = useAppSnackbar();
+  const canViewDepartments = useCan('department.view');
+  const canViewStaff = useCan('staff.view');
   const [categories, setCategories] = useState<AssetCategory[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
@@ -58,14 +61,18 @@ export default function NewAssetPage() {
       try {
         const [categoryData, departmentResponse, staffResponse] = await Promise.all([
           listAssetCategories(),
-          listDepartments({ page: 1, pageSize: 100, status: 'ACTIVE' }),
-          listStaff({
-            page: 1,
-            pageSize: 100,
-            sortBy: 'firstName',
-            sortOrder: 'asc',
-            employmentStatus: 'ACTIVE',
-          }),
+          canViewDepartments
+            ? listDepartments({ page: 1, pageSize: 100, status: 'ACTIVE' })
+            : Promise.resolve({ data: [] as Department[] }),
+          canViewStaff
+            ? listStaff({
+                page: 1,
+                pageSize: 100,
+                sortBy: 'firstName',
+                sortOrder: 'asc',
+                employmentStatus: 'ACTIVE',
+              })
+            : Promise.resolve({ data: [] as StaffMember[] }),
         ]);
         if (!cancelled) {
           setCategories(categoryData.filter((category) => category.status === 'ACTIVE'));
@@ -88,7 +95,7 @@ export default function NewAssetPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [canViewDepartments, canViewStaff]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();

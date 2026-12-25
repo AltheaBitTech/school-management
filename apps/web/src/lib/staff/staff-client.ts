@@ -52,6 +52,7 @@ export async function listStaff(params?: {
   sortBy?: 'firstName' | 'lastName' | 'employeeCode' | 'joiningDate';
   sortOrder?: 'asc' | 'desc';
   employmentStatus?: StaffMember['employmentStatus'];
+  excludeParents?: boolean;
 }): Promise<PaginatedStaffResponse> {
   const searchParams = new URLSearchParams();
   if (params?.page) searchParams.set('page', String(params.page));
@@ -61,6 +62,7 @@ export async function listStaff(params?: {
   if (params?.sortBy) searchParams.set('sortBy', params.sortBy);
   if (params?.sortOrder) searchParams.set('sortOrder', params.sortOrder);
   if (params?.employmentStatus) searchParams.set('employmentStatus', params.employmentStatus);
+  if (params?.excludeParents) searchParams.set('excludeParents', 'true');
 
   const query = searchParams.toString();
   return apiClient.get<PaginatedStaffResponse>(`/staff${query ? `?${query}` : ''}`, {

@@ -85,6 +85,13 @@ export class StaffService {
       organizationId,
       ...(query.departmentId ? { departmentId: query.departmentId } : {}),
       ...(query.employmentStatus ? { employmentStatus: query.employmentStatus } : {}),
+      ...(query.excludeParents
+        ? {
+            NOT: {
+              user: { userRoles: { some: { role: { organizationId, code: 'PARENT' } } } },
+            },
+          }
+        : {}),
       ...(query.search
         ? {
             OR: [

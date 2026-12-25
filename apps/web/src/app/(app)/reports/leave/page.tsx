@@ -32,10 +32,14 @@ import {
 import { isLeaveReportForbiddenError } from '@/lib/reports/leave-report-errors';
 import { getLeaveReport, type LeaveReport } from '@/lib/reports/leave-reports-client';
 import { ResponsiveTable } from '@/components/ui/AppTable';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 
 const LEAVE_STATUSES: LeaveRequestStatus[] = ['PENDING_APPROVAL', 'APPROVED', 'REJECTED'];
 
 export default function LeaveReportPage() {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const searchParams = useSearchParams();
   const initialStatus = (searchParams.get('status') as LeaveRequestStatus | null) ?? '';
 
@@ -275,6 +279,20 @@ export default function LeaveReportPage() {
           {report.breakdown.byDepartment.length > 0 ? (
             <Box>
               <Typography variant="h6" gutterBottom>By department</Typography>
+              {isMobile ? (
+                <Stack spacing={1.25}>
+                  {report.breakdown.byDepartment.map((row) => (
+                    <Card key={row.departmentId ?? 'unassigned'} variant="outlined">
+                      <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+                        <Typography sx={{ fontWeight: 650 }}>{row.departmentName}</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {row.total} requests · {row.pending} pending · {row.approved} approved · {row.rejected} rejected · {row.leaveDays} leave days
+                        </Typography>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </Stack>
+              ) : (
               <ResponsiveTable size="small">
                 <TableHead>
                   <TableRow>
@@ -299,6 +317,7 @@ export default function LeaveReportPage() {
                   ))}
                 </TableBody>
               </ResponsiveTable>
+              )}
             </Box>
           ) : null}
 
@@ -334,6 +353,28 @@ export default function LeaveReportPage() {
             <Alert severity="info">No leave requests match the selected filters.</Alert>
           ) : (
             <>
+              {isMobile ? (
+                <Stack spacing={1.25}>
+                  {report.data.map((record) => (
+                    <Card key={record.id} variant="outlined">
+                      <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+                        <Stack direction="row" justifyContent="space-between" spacing={1}>
+                          <Stack spacing={0.25}>
+                            <Typography sx={{ fontWeight: 650 }}>{record.staffName}</Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              {record.departmentName ?? 'No department'} · {record.leaveTypeName}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              {record.startDate}{record.endDate !== record.startDate ? ` → ${record.endDate}` : ''} · {record.duration} day{record.duration === 1 ? '' : 's'}
+                            </Typography>
+                          </Stack>
+                          <Typography variant="body2">{formatLeaveStatus(record.status)}</Typography>
+                        </Stack>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </Stack>
+              ) : (
               <ResponsiveTable size="small">
                 <TableHead>
                   <TableRow>
@@ -367,6 +408,7 @@ export default function LeaveReportPage() {
                   ))}
                 </TableBody>
               </ResponsiveTable>
+              )}
               {report.meta.totalPages > 1 && (
                 <Pagination
                   count={report.meta.totalPages}

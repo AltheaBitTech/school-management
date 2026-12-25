@@ -200,6 +200,20 @@ export async function listFeeAssignableStudents(params?: {
   );
 }
 
+export async function assignStudentFeeBulk(payload: {
+  feeStructureId: string;
+  sectionId?: string;
+  classId?: string;
+  dueDate?: string;
+}): Promise<{ assigned: number; skipped: number }> {
+  const response = await apiClient.post<{ data: { assigned: number; skipped: number } }>(
+    '/fees/student-fees/bulk',
+    payload,
+    { auth: true },
+  );
+  return response.data;
+}
+
 export async function listStudentFees(params?: {
   page?: number;
   pageSize?: number;

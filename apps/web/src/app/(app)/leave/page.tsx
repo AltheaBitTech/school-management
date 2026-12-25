@@ -3,7 +3,12 @@
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
 import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
@@ -39,6 +44,8 @@ export default function LeavePage() {
   const canManageBalances = useCan('leave.manage_balances');
   const canApprove = canApproveOrRejectLeave(user?.permissions, user?.role?.code);
   const canReject = canApprove;
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
   const [statusFilter, setStatusFilter] = useState<LeaveRequestStatus | ''>('PENDING_APPROVAL');
   const [isLoading, setIsLoading] = useState(true);
@@ -163,7 +170,7 @@ export default function LeavePage() {
         label="Status"
         value={statusFilter}
         onChange={(event) => setStatusFilter(event.target.value as LeaveRequestStatus | '')}
-        sx={{ maxWidth: 260 }}
+        sx={{ minWidth: 220, maxWidth: 260 }}
       >
         <MenuItem value="">All statuses</MenuItem>
         <MenuItem value="PENDING_APPROVAL">Pending approval</MenuItem>
@@ -191,7 +198,42 @@ export default function LeavePage() {
         />
       ) : null}
 
-      {!isLoading && requests.length > 0 ? (
+      {!isLoading && requests.length > 0 && isMobile ? (
+        <Stack spacing={1.5}>
+          {requests.map((request) => (
+            <Card key={request.id} variant="outlined">
+              <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="flex-start">
+                  <Stack spacing={0.25}>
+                    <Typography sx={{ fontWeight: 650 }}>{getStaffDisplayNameFromLeave(request.staff)}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {request.leaveType?.name ?? 'Leave'} · {request.startDate}
+                      {request.endDate !== request.startDate ? ` → ${request.endDate}` : ''} · {request.duration} day{request.duration === 1 ? '' : 's'}
+                    </Typography>
+                  </Stack>
+                  <StatusChip status={request.status} label={formatLeaveStatus(request.status)} />
+                </Stack>
+                {request.status === 'PENDING_APPROVAL' && (canApprove || canReject) ? (
+                  <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+                    {canApprove ? (
+                      <Button size="small" variant="contained" disabled={actingOnId === request.id} onClick={() => void handleApprove(request.id)}>
+                        Approve
+                      </Button>
+                    ) : null}
+                    {canReject ? (
+                      <Button size="small" color="warning" disabled={actingOnId === request.id} onClick={() => void handleReject(request.id)}>
+                        Reject
+                      </Button>
+                    ) : null}
+                  </Stack>
+                ) : null}
+              </CardContent>
+            </Card>
+          ))}
+        </Stack>
+      ) : null}
+
+      {!isLoading && requests.length > 0 && !isMobile ? (
         <AppTable aria-label="Leave requests">
           <TableHead>
             <TableRow>

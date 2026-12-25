@@ -32,7 +32,11 @@ export function tunePooledDatabaseUrl(url: string | undefined): string | undefin
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor() {
     const url = tunePooledDatabaseUrl(process.env.DATABASE_URL);
-    super(url ? { datasources: { db: { url } } } : undefined);
+    super({
+      ...(url ? { datasources: { db: { url } } } : {}),
+      // Remote pooler round-trips often exceed Prisma's 5s interactive-transaction default.
+      transactionOptions: { maxWait: 10_000, timeout: 20_000 },
+    });
   }
 
   async onModuleInit(): Promise<void> {

@@ -27,6 +27,7 @@ import { RequirePermissions } from '../common/decorators/require-permissions.dec
 import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { getRequestId } from '../common/middleware/correlation-id.middleware';
 import { CreateFeeStructureDto } from './dto/create-fee-structure.dto';
+import { AssignStudentFeeBulkDto } from './dto/assign-student-fee-bulk.dto';
 import { CreateStudentFeeDto } from './dto/create-student-fee.dto';
 import { UpdateFeeStructureDto } from './dto/update-fee-structure.dto';
 import { FeeStructureStatus } from '@prisma/client';
@@ -164,6 +165,21 @@ export class StudentFeesController {
     });
 
     return { data: this.studentFeesService.toDetailDto(studentFee) };
+  }
+
+  @Post('bulk')
+  @RequirePermissions('fee.assign')
+  @ApiOperation({ summary: 'Assign a fee structure to every active student in a class or section' })
+  async assignBulk(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: AssignStudentFeeBulkDto,
+    @Req() request: Request,
+  ) {
+    return {
+      data: await this.studentFeesService.assignBulk(user, dto, {
+        requestId: getRequestId(request),
+      }),
+    };
   }
 
   @Get(':id')
