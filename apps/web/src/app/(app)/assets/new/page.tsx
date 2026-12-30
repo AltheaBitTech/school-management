@@ -6,32 +6,36 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
+import { validateOptionalDate } from '@/lib/forms/validators';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
 import { useAppSnackbar } from '@/components/providers/AppSnackbarProvider';
 import { FormPageFooter, FormSection } from '@/components/ui/FormSection';
 import { FormPageShell } from '@/components/ui/FormPageShell';
-import { createAsset, listAssetCategories, type AssetCategory } from '@/lib/assets/assets-client';
-import { ApiError } from '@/lib/api/client';
 import {
-  validateDateRange,
+  createAsset,
+  getAssetAssignmentOptions,
+  listAssetCategories,
+  type AssetCategory,
+  type AssetDepartmentOption,
+  type AssetPersonOption,
+} from '@/lib/assets/assets-client';
+import { ApiError } from '@/lib/api/client';
+import {  validateDateRange,
   validateOptionalMaxLength,
   validateOptionalNonNegativeAmount,
   validateRequiredMinMaxLength,
 } from '@/lib/forms/validators';
-import { useCan } from '@/lib/auth/use-can';
-import { listDepartments, type Department } from '@/lib/departments/departments-client';
-import { getStaffDisplayName, listStaff, type StaffMember } from '@/lib/staff/staff-client';
+import { getStaffDisplayName } from '@/lib/staff/staff-client';
 
 export default function NewAssetPage() {
   const router = useRouter();
   const { showSuccess } = useAppSnackbar();
-  const canViewDepartments = useCan('department.view');
-  const canViewStaff = useCan('staff.view');
   const [categories, setCategories] = useState<AssetCategory[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [departments, setDepartments] = useState<AssetDepartmentOption[]>([]);
+  const [staff, setStaff] = useState<AssetPersonOption[]>([]);
   const [categoryId, setCategoryId] = useState('');
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
@@ -59,25 +63,14 @@ export default function NewAssetPage() {
       setErrorMessage(null);
 
       try {
-        const [categoryData, departmentResponse, staffResponse] = await Promise.all([
+        const [categoryData, options] = await Promise.all([
           listAssetCategories(),
-          canViewDepartments
-            ? listDepartments({ page: 1, pageSize: 100, status: 'ACTIVE' })
-            : Promise.resolve({ data: [] as Department[] }),
-          canViewStaff
-            ? listStaff({
-                page: 1,
-                pageSize: 100,
-                sortBy: 'firstName',
-                sortOrder: 'asc',
-                employmentStatus: 'ACTIVE',
-              })
-            : Promise.resolve({ data: [] as StaffMember[] }),
+          getAssetAssignmentOptions(),
         ]);
         if (!cancelled) {
           setCategories(categoryData.filter((category) => category.status === 'ACTIVE'));
-          setDepartments(departmentResponse.data);
-          setStaff(staffResponse.data);
+          setDepartments(options.departments);
+          setStaff(options.staff);
         }
       } catch (error) {
         if (!cancelled) {
@@ -95,7 +88,7 @@ export default function NewAssetPage() {
     return () => {
       cancelled = true;
     };
-  }, [canViewDepartments, canViewStaff]);
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -108,6 +101,14 @@ export default function NewAssetPage() {
       warrantyStartDate && warrantyEndDate
         ? validateDateRange(warrantyStartDate, warrantyEndDate)
         : undefined;
+    const dateProblem =
+      validateOptionalDate(purchaseDate) ??
+      validateOptionalDate(warrantyStartDate) ??
+      validateOptionalDate(warrantyEndDate);
+    if (dateProblem) {
+      setErrorMessage(dateProblem);
+      return;
+    }
     if (
       nextNameError ||
       !categoryId ||
@@ -154,8 +155,12 @@ export default function NewAssetPage() {
     return <ForbiddenState />;
   }
 
+  const invalidDate =
+    validateOptionalDate(purchaseDate) ??
+    validateOptionalDate(warrantyStartDate) ??
+    validateOptionalDate(warrantyEndDate);
   const warrantyError =
-    warrantyStartDate && warrantyEndDate && warrantyEndDate < warrantyStartDate
+    !invalidDate && warrantyStartDate && warrantyEndDate && warrantyEndDate < warrantyStartDate
       ? 'Warranty end must be on or after the warranty start.'
       : null;
 
@@ -172,7 +177,7 @@ export default function NewAssetPage() {
             submitLabel="Register asset"
             submittingLabel="Saving…"
             isSubmitting={isSubmitting}
-            submitDisabled={isLoadingOptions || Boolean(nameError || warrantyError || !categoryId)}
+            submitDisabled={isLoadingOptions || Boolean(nameError || invalidDate || warrantyError || !categoryId)}
           />
         }
       >
@@ -224,7 +229,7 @@ export default function NewAssetPage() {
           value={qrCode}
           onChange={(event) => setQrCode(event.target.value)}
         />
-        <TextField
+        <DateField
           label="Purchase date"
           type="date"
           value={purchaseDate}
@@ -238,14 +243,14 @@ export default function NewAssetPage() {
           onChange={(event) => setPurchaseCost(event.target.value)}
           inputProps={{ min: 0, step: '0.01' }}
         />
-        <TextField
+        <DateField
           label="Warranty start"
           type="date"
           value={warrantyStartDate}
           onChange={(event) => setWarrantyStartDate(event.target.value)}
           InputLabelProps={{ shrink: true }}
         />
-        <TextField
+        <DateField
           label="Warranty end"
           type="date"
           value={warrantyEndDate}

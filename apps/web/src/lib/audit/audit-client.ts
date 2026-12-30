@@ -19,6 +19,28 @@ interface AuditLogListResponse {
   meta: PaginationMeta;
 }
 
+export interface AuditFilterOptions {
+  actions: string[];
+  entityTypes: string[];
+}
+
+export async function getAuditFilterOptions(): Promise<AuditFilterOptions> {
+  const response = await apiClient.get<{ data: AuditFilterOptions }>('/audit-logs/filter-options', {
+    auth: true,
+  });
+  return response.data;
+}
+
+/** "USER_LOGGED_IN" -> "User logged in", "GeneratedDocument" -> "Generated document". */
+export function formatAuditLabel(code: string): string {
+  const words = code
+    .replace(/_/g, ' ')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .trim()
+    .toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export async function listAuditLogs(params?: {
   page?: number;
   pageSize?: number;

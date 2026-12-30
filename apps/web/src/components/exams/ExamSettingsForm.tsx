@@ -7,6 +7,7 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import Typography from '@mui/material/Typography';
 import { FormEvent, useState } from 'react';
 import { FormPageFooter, FormSection } from '@/components/ui/FormSection';
@@ -171,7 +172,7 @@ export function ExamSettingsForm({
           maxWidth="100%"
         >
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <TextField
+            <DateField
               label="Opens at *"
               type="datetime-local"
               value={values.startAt}
@@ -182,7 +183,7 @@ export function ExamSettingsForm({
               InputLabelProps={{ shrink: true }}
               fullWidth
             />
-            <TextField
+            <DateField
               label="Closes at *"
               type="datetime-local"
               value={values.endAt}

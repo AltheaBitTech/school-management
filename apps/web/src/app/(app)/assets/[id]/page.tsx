@@ -26,6 +26,10 @@ import { useEffect, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import {
+  getAssetAssignmentOptions,
+  type AssetDepartmentOption,
+  type AssetPersonOption,
+  type AssetStudentOption,
   assignAsset,
   completeAssetMaintenance,
   formatAssetDate,
@@ -47,9 +51,7 @@ import {
 } from '@/lib/assets/assets-client';
 import { ApiError } from '@/lib/api/client';
 import { useCan } from '@/lib/auth/use-can';
-import { listDepartments, type Department } from '@/lib/departments/departments-client';
-import { getStaffDisplayName, listStaff, type StaffMember } from '@/lib/staff/staff-client';
-import { listStudents, type Student } from '@/lib/students/students-client';
+import { getStaffDisplayName } from '@/lib/staff/staff-client';
 import { ResponsiveTable } from '@/components/ui/AppTable';
 
 function statusColor(
@@ -79,9 +81,9 @@ export default function AssetDetailPage() {
   const assetId = params.id;
 
   const [asset, setAsset] = useState<Asset | null>(null);
-  const [staff, setStaff] = useState<StaffMember[]>([]);
-  const [students, setStudents] = useState<Student[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
+  const [staff, setStaff] = useState<AssetPersonOption[]>([]);
+  const [students, setStudents] = useState<AssetStudentOption[]>([]);
+  const [departments, setDepartments] = useState<AssetDepartmentOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isForbidden, setIsForbidden] = useState(false);
   const [isNotFound, setIsNotFound] = useState(false);
@@ -121,23 +123,15 @@ export default function AssetDetailPage() {
       setIsNotFound(false);
 
       try {
-        const [data, staffResponse, studentResponse, departmentResponse] = await Promise.all([
+        const [data, options] = await Promise.all([
           getAsset(assetId),
-          listStaff({
-            page: 1,
-            pageSize: 100,
-            sortBy: 'firstName',
-            sortOrder: 'asc',
-            employmentStatus: 'ACTIVE',
-          }),
-          listStudents({ page: 1, pageSize: 100, status: 'ACTIVE' }),
-          listDepartments({ page: 1, pageSize: 100, status: 'ACTIVE' }),
+          getAssetAssignmentOptions(),
         ]);
         if (!cancelled) {
           setAsset(data);
-          setStaff(staffResponse.data);
-          setStudents(studentResponse.data);
-          setDepartments(departmentResponse.data);
+          setStaff(options.staff);
+          setStudents(options.students);
+          setDepartments(options.departments);
         }
       } catch (error) {
         if (cancelled) {

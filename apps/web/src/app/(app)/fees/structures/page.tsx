@@ -7,6 +7,7 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import Stack from '@mui/material/Stack';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -238,7 +239,7 @@ export default function FeeStructuresPage() {
               helperText="Existing student assignments keep the amount they were assigned with."
               fullWidth
             />
-            <TextField
+            <DateField
               label="Due date"
               type="date"
               value={editDueDate}

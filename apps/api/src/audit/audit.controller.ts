@@ -23,4 +23,11 @@ export class AuditController {
   async list(@CurrentUser() user: AuthenticatedUser, @Query() query: ListAuditLogsQueryDto) {
     return this.auditService.list(user.organizationId, query);
   }
+
+  @Get('audit-logs/filter-options')
+  @RequirePermissions('audit.view')
+  @ApiOperation({ summary: 'Actions and entity types present in the current organization audit log' })
+  async filterOptions(@CurrentUser() user: AuthenticatedUser) {
+    return { data: await this.auditService.filterOptions(user.organizationId) };
+  }
 }

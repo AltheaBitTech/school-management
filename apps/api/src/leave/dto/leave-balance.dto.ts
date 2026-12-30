@@ -1,3 +1,4 @@
+import { IsSupportedDate } from '../../common/decorators/is-supported-date.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -5,7 +6,6 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
-  IsDateString,
   IsNumber,
   IsOptional,
   IsUUID,
@@ -24,11 +24,11 @@ export class CreateLeaveBalanceDto {
   leaveTypeId!: string;
 
   @ApiProperty({ example: '2026-01-01' })
-  @IsDateString()
+  @IsSupportedDate()
   periodStart!: string;
 
   @ApiProperty({ example: '2026-12-31' })
-  @IsDateString()
+  @IsSupportedDate()
   periodEnd!: string;
 
   @ApiPropertyOptional({ example: 0 })
@@ -66,11 +66,11 @@ export class BulkCreateLeaveBalancesDto {
   staffIds!: string[];
 
   @ApiProperty({ example: '2026-01-01' })
-  @IsDateString()
+  @IsSupportedDate()
   periodStart!: string;
 
   @ApiProperty({ example: '2026-12-31' })
-  @IsDateString()
+  @IsSupportedDate()
   periodEnd!: string;
 
   @ApiPropertyOptional({ example: 0 })

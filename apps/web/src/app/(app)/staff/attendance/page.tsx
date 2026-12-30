@@ -9,7 +9,7 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import { useEffect, useState } from 'react';
 import { AttendanceFeatureGate } from '@/components/features/AttendanceFeatureGate';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
@@ -93,7 +93,7 @@ function StaffAttendancePageContent() {
       icon={FactCheckOutlined}
       filters={
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-        <TextField
+        <DateField
           label="From date"
           type="date"
           value={fromDate}
@@ -104,7 +104,7 @@ function StaffAttendancePageContent() {
           InputLabelProps={{ shrink: true }}
           fullWidth
         />
-        <TextField
+        <DateField
           label="To date"
           type="date"
           value={toDate}

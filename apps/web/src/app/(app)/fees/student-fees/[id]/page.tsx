@@ -17,6 +17,7 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
@@ -314,7 +315,7 @@ export default function StudentFeeDetailPage() {
                 onChange={(e) => setPaymentAmount(e.target.value)}
                 required
               />
-              <TextField
+              <DateField
                 label="Payment date"
                 type="date"
                 value={paymentDate}

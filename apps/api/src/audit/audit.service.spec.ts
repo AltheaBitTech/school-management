@@ -57,6 +57,7 @@ describe('AuditService', () => {
       create: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
+      groupBy: jest.fn(),
     },
   } as unknown as PrismaService;
 
@@ -64,6 +65,20 @@ describe('AuditService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('lists distinct filter options for one organization only', async () => {
+    (prisma.auditLog.groupBy as unknown as jest.Mock).mockResolvedValue([
+      { action: 'USER_CREATED', entityType: 'User' },
+      { action: 'USER_LOGGED_IN', entityType: 'User' },
+    ]);
+    await expect(auditService.filterOptions('org-1')).resolves.toEqual({
+      actions: ['USER_CREATED', 'USER_LOGGED_IN'],
+      entityTypes: ['User'],
+    });
+    expect(prisma.auditLog.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { organizationId: 'org-1' } }),
+    );
   });
 
   it('record creates an audit log with sanitized snapshots', async () => {

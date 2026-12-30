@@ -12,6 +12,8 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
+import { validateOptionalDate } from '@/lib/forms/validators';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
@@ -68,6 +70,11 @@ export default function NewEventPage() {
     event.preventDefault();
     const nextTitleError = requiredText(title, 'Title', 3);
     setTitleError(nextTitleError);
+    const dateProblem = validateOptionalDate(startAt) ?? validateOptionalDate(endAt);
+    if (dateProblem) {
+      setErrorMessage(dateProblem);
+      return;
+    }
     if (nextTitleError || !startAt || !endAt || endAt <= startAt || !venueId) {
       if (startAt && endAt && endAt <= startAt) {
         setErrorMessage('End time must be after the start time.');
@@ -122,8 +129,9 @@ export default function NewEventPage() {
 
   if (isForbidden) return <ForbiddenState />;
 
-  const scheduleError = startAt && endAt && endAt <= startAt ? 'End time must be after the start time.' : null;
-  const canSubmit = !isSubmitting && !isLoading && !titleError && !scheduleError && Boolean(venueId);
+  const invalidDate = validateOptionalDate(startAt) ?? validateOptionalDate(endAt);
+  const scheduleError = !invalidDate && startAt && endAt && endAt <= startAt ? 'End time must be after the start time.' : null;
+  const canSubmit = !isSubmitting && !isLoading && !titleError && !scheduleError && !invalidDate && Boolean(venueId);
 
   return (
     <Box component="form" onSubmit={handleSubmit} sx={{ width: '100%' }}>
@@ -157,8 +165,8 @@ export default function NewEventPage() {
             {EVENT_TYPES.map((item) => <MenuItem key={item} value={item}>{formatEventType(item)}</MenuItem>)}
           </TextField>
           <TextField label="Description" value={description} onChange={(event) => setDescription(event.target.value)} multiline minRows={3} fullWidth />
-          <TextField label="Starts" type="datetime-local" value={startAt} onChange={(event) => setStartAt(event.target.value)} InputLabelProps={{ shrink: true }} required fullWidth />
-          <TextField
+          <DateField label="Starts" type="datetime-local" value={startAt} onChange={(event) => setStartAt(event.target.value)} InputLabelProps={{ shrink: true }} required fullWidth />
+          <DateField
             label="Ends"
             type="datetime-local"
             value={endAt}

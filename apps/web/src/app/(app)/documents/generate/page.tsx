@@ -13,6 +13,8 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
+import { validateOptionalDate } from '@/lib/forms/validators';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -293,6 +295,14 @@ function GenerateDocumentPageContent() {
         setErrorMessage('Enter a valid monthly salary amount.');
         return;
       }
+      if (validateOptionalDate(salaryMonth) || (salaryMonth && salaryMonth.length !== 7)) {
+        setErrorMessage('Choose a valid salary month, such as 2026-11.');
+        return;
+      }
+    }
+    if (activeType === 'EXPERIENCE_LETTER' && validateOptionalDate(leavingDate)) {
+      setErrorMessage(validateOptionalDate(leavingDate) ?? null);
+      return;
     }
 
     setIsSubmitting(true);
@@ -552,12 +562,14 @@ function GenerateDocumentPageContent() {
                   required
                   fullWidth
                 />
-                <TextField
+                <DateField
                   label="Salary month"
+                  type="month"
                   placeholder="YYYY-MM"
                   value={salaryMonth}
                   onChange={(event) => setSalaryMonth(event.target.value)}
-                  helperText="Format: YYYY-MM"
+                  inputProps={{ maxLength: 7 }}
+                  helperText="Optional. Month and year the salary applies to."
                   fullWidth
                 />
               </>
@@ -565,7 +577,7 @@ function GenerateDocumentPageContent() {
 
             {activeType === 'EXPERIENCE_LETTER' ? (
               <>
-                <TextField
+                <DateField
                   label="Leaving date"
                   type="date"
                   value={leavingDate}

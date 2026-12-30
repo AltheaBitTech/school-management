@@ -127,6 +127,30 @@ export async function createComplaint(payload: {
   return response.data;
 }
 
+export interface ComplaintAssignee extends ComplaintStaffSummary {
+  designation: string | null;
+  departmentName: string | null;
+  roleName: string | null;
+  isSupervisor: boolean;
+}
+
+export async function listComplaintAssignees(): Promise<ComplaintAssignee[]> {
+  const response = await apiClient.get<{ data: ComplaintAssignee[] }>('/complaints/assignees', {
+    auth: true,
+  });
+  return response.data;
+}
+
+/** Job title, role and department, without repeating the same text. */
+export function describeComplaintAssignee(assignee: ComplaintAssignee): string {
+  const parts = [assignee.designation, assignee.roleName, assignee.departmentName]
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part));
+  return parts
+    .filter((part, index) => parts.findIndex((other) => other.toLowerCase() === part.toLowerCase()) === index)
+    .join(' · ');
+}
+
 export async function assignComplaint(
   id: string,
   assignedToStaffId: string,

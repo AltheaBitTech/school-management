@@ -286,6 +286,14 @@ The assignment should include an effective period so route changes remain histor
 
 Avoid overwriting old assignments without preserving history.
 
+Implementation:
+
+- One stop serves both pickup and drop-off. Each stop has optional `pickupTime` and `dropTime`.
+- `POST /transport/assignments/:id/transfer` ends the current assignment the day before `effectiveFrom` and creates the new one in the same transaction. A change dated on the assignment's first day corrects it in place; the audit log keeps the old values.
+- `POST /transport/stops/:id/move-students` moves every rider of a stop to another stop on the same route.
+- A stop with current or upcoming riders cannot be removed. A removed stop with history is marked inactive.
+- `GET /assets/assignment-options` returns names and IDs for asset pickers, so roles without `staff.view` or `student.view` can still assign assets.
+
 ---
 
 # 14. Transport Safety

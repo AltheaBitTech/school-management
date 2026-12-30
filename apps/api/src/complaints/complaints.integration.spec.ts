@@ -129,6 +129,26 @@ describeIfDatabase('Complaints integration', () => {
       where: { id: staffAId },
       data: { userId: maintUserId },
     });
+    await prisma.staff.update({ where: { id: staffBId }, data: { userId: userBId } });
+    const handlerPermissions = await prisma.permission.findMany({
+      where: { code: { in: ['complaint.view', 'complaint.update'] } },
+    });
+    for (const [organizationId, userId] of [
+      [orgAId, maintUserId],
+      [orgBId, userBId],
+    ]) {
+      const role = await prisma.role.create({
+        data: {
+          organizationId,
+          code: 'MAINTENANCE_STAFF',
+          name: 'Maintenance Staff',
+          rolePermissions: {
+            create: handlerPermissions.map((permission) => ({ permissionId: permission.id })),
+          },
+        },
+      });
+      await prisma.userRole.create({ data: { userId, roleId: role.id } });
+    }
     actorMaint.userId = maintUserId;
     actorMaint.organizationId = orgAId;
 
@@ -155,6 +175,10 @@ describeIfDatabase('Complaints integration', () => {
     });
     await prisma.complaint.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
     await prisma.staff.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    const roleScope = { role: { organizationId: { in: [orgAId, orgBId] } } };
+    await prisma.userRole.deleteMany({ where: roleScope });
+    await prisma.rolePermission.deleteMany({ where: roleScope });
+    await prisma.role.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
     await prisma.user.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
     await prisma.organization.deleteMany({ where: { id: { in: [orgAId, orgBId] } } });
     await prisma.$disconnect();

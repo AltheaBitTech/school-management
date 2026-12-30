@@ -4,6 +4,7 @@ import Alert from '@mui/material/Alert';
 import { resetSubmitting } from '@/lib/forms/submit-state';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import PersonAddOutlined from '@mui/icons-material/PersonAddOutlined';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
@@ -207,7 +208,7 @@ export default function NewStudentPage() {
             helperText={emailError ?? 'Used to send the student sign-in invite, the same way staff receive one'}
             fullWidth
           />
-          <TextField
+          <DateField
             label="Date of birth"
             type="date"
             value={dateOfBirth}

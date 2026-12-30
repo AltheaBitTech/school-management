@@ -172,12 +172,40 @@ export function localDateToday(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+export const MIN_SUPPORTED_YEAR = 1900;
+export const MAX_SUPPORTED_YEAR = 2099;
+export const INVALID_DATE_MESSAGE = `Enter a valid date between ${MIN_SUPPORTED_YEAR} and ${MAX_SUPPORTED_YEAR}.`;
+
+/** Accepts YYYY-MM, YYYY-MM-DD and datetime-local values. Empty values pass. */
+export function validateOptionalDate(value: string | null | undefined): string | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const match = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:T\d{2}:\d{2}.*)?$/.exec(value);
+  if (!match) {
+    return INVALID_DATE_MESSAGE;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3] ?? '1');
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    year < MIN_SUPPORTED_YEAR ||
+    year > MAX_SUPPORTED_YEAR ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    return INVALID_DATE_MESSAGE;
+  }
+  return undefined;
+}
+
 export function validateDateNotInFuture(
   value: string,
   label: string,
   today = localDateToday(),
 ): string | undefined {
-  const required = validateRequired(value, label);
+  const required = validateRequired(value, label) ?? validateOptionalDate(value);
   if (required) {
     return required;
   }
@@ -191,6 +219,10 @@ export function validateDateNotInFuture(
 export function validateDateRange(start: string, end: string): string | undefined {
   if (!start || !end) {
     return 'Start and end dates are required';
+  }
+  const invalid = validateOptionalDate(start) ?? validateOptionalDate(end);
+  if (invalid) {
+    return invalid;
   }
   if (end < start) {
     return 'End date must be on or after start date';

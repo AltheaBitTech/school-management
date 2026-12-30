@@ -73,6 +73,19 @@ export class AuditService {
     };
   }
 
+  /** Actions and entity types that actually occur in this organization's log. */
+  async filterOptions(organizationId: string) {
+    const rows = await this.prisma.auditLog.groupBy({
+      by: ['action', 'entityType'],
+      where: { organizationId },
+      orderBy: [{ action: 'asc' }, { entityType: 'asc' }],
+    });
+    return {
+      actions: [...new Set(rows.map((row) => row.action))].sort(),
+      entityTypes: [...new Set(rows.map((row) => row.entityType))].sort(),
+    };
+  }
+
   private withActiveRole(metadata: Prisma.InputJsonValue | undefined): Prisma.InputJsonValue | undefined {
     const actor = auditActorContext.getStore();
     if (!actor?.activeRoleCode && !actor?.activeRoleId) {

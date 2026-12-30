@@ -15,6 +15,7 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import Typography from '@mui/material/Typography';
 import type { ChangeEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
@@ -177,14 +178,14 @@ export default function ComplaintsReportPage() {
             .length + (openOnly ? 1 : 0)
         }
       >
-        <TextField
+        <DateField
           label="From"
           type="date"
           value={startDate}
           onChange={updateFilter(setStartDate)}
           InputLabelProps={{ shrink: true }}
         />
-        <TextField
+        <DateField
           label="To"
           type="date"
           value={endDate}

@@ -274,7 +274,7 @@ export class VisitorsService {
         organization: visitor.organizationName,
         purpose: visitor.purpose,
         host: hostName,
-        checkInTime: formatDocumentDateTime(visitor.checkInAt),
+        checkInTime: formatDocumentDateTime(visitor.checkInAt, organization.settings?.timezone),
         vehicleNumber: visitor.vehicleNumber,
         photoFileId: visitor.photoFileId,
       },

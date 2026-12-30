@@ -462,12 +462,15 @@ Approval endpoints must verify that the authenticated user is the correct approv
 ```text
 GET  /complaints
 POST /complaints
+GET  /complaints/assignees
 GET  /complaints/:id
 PATCH /complaints/:id
 POST /complaints/:id/assign
 POST /complaints/:id/status
 POST /complaints/:id/comments
 ```
+
+Only active staff with an active login and one role granting both `complaint.view` and `complaint.update` can be assigned. `GET /complaints/assignees` lists them and `POST /complaints/:id/assign` enforces the same rule.
 
 Valid status transitions should be enforced server-side.
 
@@ -740,6 +743,7 @@ Exports must use the same authorization rules as the underlying report.
 
 ```text
 GET /audit-logs
+GET /audit-logs/filter-options
 ```
 
 Required permission:

@@ -6,6 +6,8 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Skeleton from '@mui/material/Skeleton';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
+import { validateOptionalDate } from '@/lib/forms/validators';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
@@ -95,13 +97,21 @@ export default function EditAssetPage() {
     };
   }, [assetId]);
 
+  const invalidDate =
+    validateOptionalDate(purchaseDate) ??
+    validateOptionalDate(warrantyStartDate) ??
+    validateOptionalDate(warrantyEndDate);
   const warrantyError =
-    warrantyStartDate && warrantyEndDate && warrantyEndDate < warrantyStartDate
+    !invalidDate && warrantyStartDate && warrantyEndDate && warrantyEndDate < warrantyStartDate
       ? 'Warranty end must be on or after the warranty start.'
       : null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
+    if (invalidDate) {
+      setErrorMessage(invalidDate);
+      return;
+    }
     if (!asset || asset.status === 'RETIRED') {
       return;
     }
@@ -202,7 +212,7 @@ export default function EditAssetPage() {
             submitLabel="Save changes"
             submittingLabel="Saving…"
             isSubmitting={isSubmitting}
-            submitDisabled={!name.trim() || Boolean(warrantyError)}
+            submitDisabled={!name.trim() || Boolean(warrantyError || invalidDate)}
           />
         }
       >
@@ -237,7 +247,7 @@ export default function EditAssetPage() {
         </FormSection>
 
         <FormSection title="Purchase and warranty" maxWidth="100%">
-          <TextField
+          <DateField
             label="Purchase date"
             type="date"
             value={purchaseDate}
@@ -253,7 +263,7 @@ export default function EditAssetPage() {
             inputProps={{ min: 0, step: '0.01' }}
             fullWidth
           />
-          <TextField
+          <DateField
             label="Warranty start"
             type="date"
             value={warrantyStartDate}
@@ -261,13 +271,13 @@ export default function EditAssetPage() {
             InputLabelProps={{ shrink: true }}
             fullWidth
           />
-          <TextField
+          <DateField
             label="Warranty end"
             type="date"
             value={warrantyEndDate}
             onChange={(event) => setWarrantyEndDate(event.target.value)}
             InputLabelProps={{ shrink: true }}
-            error={Boolean(warrantyError)}
+            error={Boolean(warrantyError || invalidDate)}
             helperText={warrantyError ?? 'Leave both dates empty if there is no warranty.'}
             fullWidth
           />

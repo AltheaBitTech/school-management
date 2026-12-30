@@ -1,6 +1,7 @@
+import { IsSupportedDate } from '../../common/decorators/is-supported-date.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { EventParticipantType, EventType } from '@prisma/client';
-import { IsBoolean, IsDateString, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
 export class CreateVenueDto {
   @ApiProperty({ example: 'Main Auditorium' })
@@ -68,11 +69,11 @@ export class CreateEventDto {
   type!: EventType;
 
   @ApiProperty({ format: 'date-time' })
-  @IsDateString()
+  @IsSupportedDate()
   startAt!: string;
 
   @ApiProperty({ format: 'date-time' })
-  @IsDateString()
+  @IsSupportedDate()
   endAt!: string;
 
   @ApiProperty({ format: 'uuid' })
@@ -102,12 +103,12 @@ export class UpdateEventDto {
 
   @ApiPropertyOptional({ format: 'date-time' })
   @IsOptional()
-  @IsDateString()
+  @IsSupportedDate()
   startAt?: string;
 
   @ApiPropertyOptional({ format: 'date-time' })
   @IsOptional()
-  @IsDateString()
+  @IsSupportedDate()
   endAt?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })

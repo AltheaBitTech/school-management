@@ -11,6 +11,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
@@ -370,7 +371,7 @@ export default function EditNoticePage() {
           description="Clear the date to return the notice to a draft schedule."
           maxWidth="100%"
         >
-          <TextField
+          <DateField
             label="Schedule for"
             type="datetime-local"
             value={scheduleAt}

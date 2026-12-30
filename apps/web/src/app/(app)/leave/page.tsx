@@ -170,7 +170,8 @@ export default function LeavePage() {
         label="Status"
         value={statusFilter}
         onChange={(event) => setStatusFilter(event.target.value as LeaveRequestStatus | '')}
-        sx={{ minWidth: 220, maxWidth: 260 }}
+        sx={{ maxWidth: 260 }}
+        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
       >
         <MenuItem value="">All statuses</MenuItem>
         <MenuItem value="PENDING_APPROVAL">Pending approval</MenuItem>
@@ -226,6 +227,10 @@ export default function LeavePage() {
                       </Button>
                     ) : null}
                   </Stack>
+                ) : request.status === 'PENDING_APPROVAL' ? (
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                    Awaiting Principal
+                  </Typography>
                 ) : null}
               </CardContent>
             </Card>

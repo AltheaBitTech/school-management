@@ -4,6 +4,10 @@ import { render, screen, waitFor } from '@testing-library/react';
 import AssetsPage from '@/app/(app)/assets/page';
 import { ApiError } from '@/lib/api/client';
 
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
@@ -11,6 +15,14 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('@/lib/assets/assets-client', () => ({
+  getAssetAssignmentOptions: vi.fn().mockResolvedValue({
+    departments: [{ id: 'dept-1', name: 'IT' }],
+    staff: [
+      { id: 'staff-1', firstName: 'Assigned', lastName: 'Staff' },
+      { id: 'staff-2', firstName: 'New', lastName: 'Assignee' },
+    ],
+    students: [],
+  }),
   listAssets: vi.fn(),
   listAssetCategories: vi.fn().mockResolvedValue([
     { id: 'cat-1', name: 'Laptops', code: 'LAPTOPS', status: 'ACTIVE' },
@@ -35,18 +47,7 @@ vi.mock('@/lib/assets/assets-client', () => ({
   ASSET_STATUSES: ['AVAILABLE', 'ASSIGNED', 'UNDER_MAINTENANCE', 'RETIRED'],
 }));
 
-vi.mock('@/lib/departments/departments-client', () => ({
-  listDepartments: vi.fn().mockResolvedValue({
-    data: [{ id: 'dept-1', name: 'IT', code: 'IT', status: 'ACTIVE' }],
-    meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
-  }),
-}));
-
 vi.mock('@/lib/staff/staff-client', () => ({
-  listStaff: vi.fn().mockResolvedValue({
-    data: [{ id: 'staff-1', firstName: 'Assigned', lastName: 'Staff', employmentStatus: 'ACTIVE' }],
-    meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
-  }),
   getStaffDisplayName: (staff: { firstName: string; lastName: string }) =>
     `${staff.firstName} ${staff.lastName}`,
 }));

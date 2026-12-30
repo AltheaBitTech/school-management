@@ -37,6 +37,8 @@ import { FilesService, FileDownloadPayload } from '../files/files.service';
 import { ComplaintNotificationService } from './complaint-notification.service';
 import {
   ComplaintReadScope,
+  complaintHandlerRoleWhere,
+  complaintHandlerUserWhere,
   complaintMatchesScope,
   complaintScopeWhere,
 } from './utils/complaint-access.util';
@@ -313,6 +315,55 @@ export class ComplaintsService {
         include: complaintInclude,
       });
     });
+  }
+
+  /** Staff who can be assigned complaints. Hands-on handlers are listed before supervisors. */
+  async listAssignees(organizationId: string) {
+    const staff = await this.prisma.staff.findMany({
+      where: {
+        organizationId,
+        employmentStatus: EmploymentStatus.ACTIVE,
+        user: complaintHandlerUserWhere(organizationId),
+      },
+      select: {
+        ...staffSummarySelect,
+        designation: true,
+        department: { select: { name: true } },
+        user: {
+          select: {
+            userRoles: {
+              where: { role: complaintHandlerRoleWhere(organizationId) },
+              orderBy: { createdAt: 'asc' },
+              select: {
+                role: {
+                  select: {
+                    name: true,
+                    rolePermissions: {
+                      where: { permission: { code: { in: ['complaint.assign', 'complaint.close'] } } },
+                      select: { id: true },
+                      take: 1,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+    });
+
+    const assignees = staff.map(({ user, department, ...member }) => {
+      const roles = (user?.userRoles ?? []).map((assignment) => assignment.role);
+      const supervisorRole = roles.find((role) => role.rolePermissions.length > 0);
+      return {
+        ...member,
+        departmentName: department?.name ?? null,
+        roleName: (supervisorRole ?? roles[0])?.name ?? null,
+        isSupervisor: Boolean(supervisorRole),
+      };
+    });
+    return assignees.sort((a, b) => Number(a.isSupervisor) - Number(b.isSupervisor));
   }
 
   async assign(
@@ -712,6 +763,21 @@ export class ComplaintsService {
       throw new BadRequestException({
         code: COMPLAINT_ERROR_CODES.STAFF_NOT_ELIGIBLE,
         message: 'Offboarded staff cannot be assigned to complaints',
+      });
+    }
+
+    const handler =
+      staff.userId && staff.employmentStatus === EmploymentStatus.ACTIVE
+        ? await this.prisma.user.findFirst({
+            where: { id: staff.userId, ...complaintHandlerUserWhere(organizationId) },
+            select: { id: true },
+          })
+        : null;
+    if (!handler) {
+      throw new BadRequestException({
+        code: COMPLAINT_ERROR_CODES.STAFF_NOT_ELIGIBLE,
+        message:
+          'This staff member cannot handle complaints. Choose someone with an active login and permission to update complaints.',
       });
     }
   }

@@ -860,7 +860,10 @@ export class DocumentsService {
         message: 'Visitor pass can only be generated for checked-in visitors',
       });
     }
-    const photo = visitor.photoFileId ? await this.optionalPortrait(organizationId, visitor.photoFileId) : undefined;
+    const [photo, settings] = await Promise.all([
+      visitor.photoFileId ? this.optionalPortrait(organizationId, visitor.photoFileId) : undefined,
+      this.prisma.organizationSettings.findUnique({ where: { organizationId }, select: { timezone: true } }),
+    ]);
     return {
       ...common,
       visitor: {
@@ -869,8 +872,8 @@ export class DocumentsService {
         organization: visitor.organizationName ?? undefined,
         purpose: visitor.purpose,
         host: formatStaffDisplayName(visitor.hostStaff),
-        checkInTime: formatDocumentDateTime(new Date(visitor.checkInAt)),
-        validUntil: formatDocumentDateTime(addHours(new Date(visitor.checkInAt), 8)),
+        checkInTime: formatDocumentDateTime(new Date(visitor.checkInAt), settings?.timezone),
+        validUntil: formatDocumentDateTime(addHours(new Date(visitor.checkInAt), 8), settings?.timezone),
         visitorId: visitor.visitorCode,
         vehicleNumber: visitor.vehicleNumber ?? undefined,
         photo: photo ? capImage(photo) : undefined,

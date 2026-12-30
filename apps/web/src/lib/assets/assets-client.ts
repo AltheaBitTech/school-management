@@ -145,6 +145,35 @@ interface AssetCategoryListResponse {
   data: AssetCategory[];
 }
 
+export interface AssetPersonOption {
+  id: string;
+  firstName: string;
+  lastName: string;
+  displayName?: string | null;
+}
+
+export interface AssetStudentOption extends AssetPersonOption {
+  studentCode: string;
+}
+
+export interface AssetDepartmentOption {
+  id: string;
+  name: string;
+}
+
+export interface AssetAssignmentOptions {
+  departments: AssetDepartmentOption[];
+  staff: AssetPersonOption[];
+  students: AssetStudentOption[];
+}
+
+export async function getAssetAssignmentOptions(): Promise<AssetAssignmentOptions> {
+  const response = await apiClient.get<{ data: AssetAssignmentOptions }>('/assets/assignment-options', {
+    auth: true,
+  });
+  return response.data;
+}
+
 export async function listAssetCategories(): Promise<AssetCategory[]> {
   const response = await apiClient.get<AssetCategoryListResponse>('/assets/categories', {
     auth: true,

@@ -1,3 +1,24 @@
+import { Prisma, UserStatus } from '@prisma/client';
+
+/** A single role must grant both, because a session only carries one role's permissions. */
+export function complaintHandlerRoleWhere(organizationId: string): Prisma.RoleWhereInput {
+  return {
+    organizationId,
+    AND: ['complaint.view', 'complaint.update'].map((code) => ({
+      rolePermissions: { some: { permission: { code } } },
+    })),
+  };
+}
+
+/** Users who can sign in and work on complaints assigned to them. */
+export function complaintHandlerUserWhere(organizationId: string): Prisma.UserWhereInput {
+  return {
+    organizationId,
+    status: UserStatus.ACTIVE,
+    userRoles: { some: { role: complaintHandlerRoleWhere(organizationId) } },
+  };
+}
+
 export type ComplaintReadScope =
   | { mode: 'organization' }
   | { mode: 'creator'; userId: string }

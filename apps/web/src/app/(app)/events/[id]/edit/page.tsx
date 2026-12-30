@@ -9,6 +9,8 @@ import MenuItem from '@mui/material/MenuItem';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
+import { validateOptionalDate } from '@/lib/forms/validators';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
@@ -75,6 +77,11 @@ export default function EditEventPage() {
     formEvent.preventDefault();
     const nextTitleError = requiredText(title, 'Title', 3);
     setTitleError(nextTitleError);
+    const dateProblem = validateOptionalDate(startAt) ?? validateOptionalDate(endAt);
+    if (dateProblem) {
+      setErrorMessage(dateProblem);
+      return;
+    }
     if (nextTitleError || (startAt && endAt && endAt <= startAt)) {
       if (startAt && endAt && endAt <= startAt) {
         setErrorMessage('End time must be after the start time.');
@@ -124,7 +131,8 @@ export default function EditEventPage() {
     );
   }
 
-  const scheduleError = startAt && endAt && endAt <= startAt ? 'End time must be after the start time.' : null;
+  const invalidDate = validateOptionalDate(startAt) ?? validateOptionalDate(endAt);
+  const scheduleError = !invalidDate && startAt && endAt && endAt <= startAt ? 'End time must be after the start time.' : null;
 
   return (
     <Box component="form" onSubmit={handleSubmit} sx={{ width: '100%' }}>
@@ -138,7 +146,7 @@ export default function EditEventPage() {
             submitLabel="Save changes"
             submittingLabel="Saving…"
             isSubmitting={isSubmitting}
-            submitDisabled={Boolean(titleError || scheduleError)}
+            submitDisabled={Boolean(titleError || scheduleError || invalidDate)}
           />
         }
       >
@@ -176,7 +184,7 @@ export default function EditEventPage() {
             minRows={3}
             fullWidth
           />
-          <TextField
+          <DateField
             label="Starts"
             type="datetime-local"
             value={startAt}
@@ -185,7 +193,7 @@ export default function EditEventPage() {
             required
             fullWidth
           />
-          <TextField
+          <DateField
             label="Ends"
             type="datetime-local"
             value={endAt}

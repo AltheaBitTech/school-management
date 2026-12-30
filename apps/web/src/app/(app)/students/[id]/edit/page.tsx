@@ -7,6 +7,7 @@ import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import Link from 'next/link';
 import Button from '@mui/material/Button';
@@ -247,7 +248,7 @@ export default function EditStudentPage() {
               </MenuItem>
             ))}
           </TextField>
-          <TextField
+          <DateField
             label="Date of birth"
             type="date"
             value={dateOfBirth}

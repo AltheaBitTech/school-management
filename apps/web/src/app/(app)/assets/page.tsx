@@ -20,6 +20,10 @@ import { AppTable, EmptyState, LoadingState, TableIconLink } from '@/components/
 import { ListPageShell } from '@/components/ui/ListPageShell';
 import { StatusChip } from '@/components/ui/StatusChip';
 import {
+  getAssetAssignmentOptions,
+  type AssetDepartmentOption,
+  type AssetPersonOption,
+  type AssetStudentOption,
   ASSET_STATUSES,
   formatAssetStatus,
   getAssetStaffDisplayName,
@@ -33,9 +37,7 @@ import {
 } from '@/lib/assets/assets-client';
 import { ApiError } from '@/lib/api/client';
 import { useCan } from '@/lib/auth/use-can';
-import { listDepartments, type Department } from '@/lib/departments/departments-client';
-import { getStaffDisplayName, listStaff, type StaffMember } from '@/lib/staff/staff-client';
-import { listStudents, type Student } from '@/lib/students/students-client';
+import { getStaffDisplayName } from '@/lib/staff/staff-client';
 
 export default function AssetsPage() {
   const canCreate = useCan('asset.create');
@@ -43,14 +45,14 @@ export default function AssetsPage() {
   const warrantyAlertOnly = searchParams.get('warrantyAlert') === 'true';
   const [assets, setAssets] = useState<Asset[]>([]);
   const [categories, setCategories] = useState<AssetCategory[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [departments, setDepartments] = useState<AssetDepartmentOption[]>([]);
+  const [staff, setStaff] = useState<AssetPersonOption[]>([]);
   const [statusFilter, setStatusFilter] = useState<AssetStatus | ''>('');
   const [categoryId, setCategoryId] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [assignedStaffId, setAssignedStaffId] = useState('');
   const [assignedStudentId, setAssignedStudentId] = useState('');
-  const [students, setStudents] = useState<Student[]>([]);
+  const [students, setStudents] = useState<AssetStudentOption[]>([]);
   const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -61,23 +63,15 @@ export default function AssetsPage() {
 
     async function loadFilters(): Promise<void> {
       try {
-        const [categoryData, departmentResponse, staffResponse, studentResponse] = await Promise.all([
+        const [categoryData, options] = await Promise.all([
           listAssetCategories(),
-          listDepartments({ page: 1, pageSize: 100, status: 'ACTIVE' }),
-          listStaff({
-            page: 1,
-            pageSize: 100,
-            sortBy: 'firstName',
-            sortOrder: 'asc',
-            employmentStatus: 'ACTIVE',
-          }),
-          listStudents({ page: 1, pageSize: 100, status: 'ACTIVE' }),
+          getAssetAssignmentOptions(),
         ]);
         if (!cancelled) {
           setCategories(categoryData.filter((category) => category.status === 'ACTIVE'));
-          setDepartments(departmentResponse.data);
-          setStaff(staffResponse.data);
-          setStudents(studentResponse.data);
+          setDepartments(options.departments);
+          setStaff(options.staff);
+          setStudents(options.students);
         }
       } catch {
         // Filters are optional UX; list still works without options.

@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import DocumentsPage from '@/app/(app)/documents/page';
 import { ApiError } from '@/lib/api/client';
 
@@ -73,6 +73,26 @@ describe('DocumentsPage', () => {
       expect(screen.getByText('Bonafide Student (adm-001)')).toBeInTheDocument();
     });
     expect(screen.getByText('admin@example.com')).toBeInTheDocument();
+  });
+
+  it('loads the next page and returns to page 1 when a filter changes', async () => {
+    vi.mocked(listDocuments).mockResolvedValue({
+      data: [],
+      meta: { page: 1, pageSize: 25, total: 55, totalPages: 3 },
+    });
+    render(<DocumentsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    await waitFor(() => {
+      expect(listDocuments).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    });
+
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-01' } });
+    await waitFor(() => {
+      expect(listDocuments).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, fromDate: '2026-12-01' }),
+      );
+    });
   });
 
   it('shows forbidden state when document list is denied', async () => {

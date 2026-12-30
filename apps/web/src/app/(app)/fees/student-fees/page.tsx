@@ -9,6 +9,7 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
@@ -199,7 +200,8 @@ function StudentFeesPageContent() {
         label="Status"
         value={statusFilter}
         onChange={(event) => setStatusFilter(event.target.value as StudentFeeStatus | '')}
-        sx={{ minWidth: 220, maxWidth: 260 }}
+        sx={{ maxWidth: 260 }}
+        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
       >
         <MenuItem value="">All statuses</MenuItem>
         {STUDENT_FEE_STATUSES.map((status) => (
@@ -254,7 +256,7 @@ function StudentFeesPageContent() {
               </MenuItem>
             ))}
           </TextField>
-          <TextField
+          <DateField
             label="Due date"
             type="date"
             value={dueDate}

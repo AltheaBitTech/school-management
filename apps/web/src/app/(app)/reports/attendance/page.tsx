@@ -15,6 +15,7 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import Typography from '@mui/material/Typography';
 import type { ChangeEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
@@ -250,7 +251,7 @@ function AttendanceReportPageContent() {
             Monthly
           </Button>
         </Stack>
-        <TextField
+        <DateField
           label="Date (single day)"
           type="date"
           value={date}
@@ -263,7 +264,7 @@ function AttendanceReportPageContent() {
           InputLabelProps={{ shrink: true }}
           helperText="Leave empty to use a range or today"
         />
-        <TextField
+        <DateField
           label="From"
           type="date"
           value={startDate}
@@ -271,7 +272,7 @@ function AttendanceReportPageContent() {
           onChange={updateFilter(setStartDate)}
           InputLabelProps={{ shrink: true }}
         />
-        <TextField
+        <DateField
           label="To"
           type="date"
           value={endDate}

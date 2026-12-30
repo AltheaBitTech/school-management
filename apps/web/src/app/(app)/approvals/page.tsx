@@ -88,7 +88,8 @@ export default function ApprovalsPage() {
         label="Status"
         value={statusFilter}
         onChange={(event) => setStatusFilter(event.target.value as ApprovalRequestStatus | '')}
-        sx={{ maxWidth: 240 }}
+        sx={{ maxWidth: 260 }}
+        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
       >
         <MenuItem value="">All statuses</MenuItem>
         {APPROVAL_STATUSES.map((status) => (

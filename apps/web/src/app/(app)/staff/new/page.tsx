@@ -5,6 +5,7 @@ import { resetSubmitting } from '@/lib/forms/submit-state';
 import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import PersonAddOutlined from '@mui/icons-material/PersonAddOutlined';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
@@ -201,7 +202,7 @@ export default function CreateStaffPage() {
             helperText="Display title on profile (e.g. Senior Teacher). Not used for login permissions."
             fullWidth
           />
-          <TextField
+          <DateField
             label="Joining date"
             type="date"
             value={joiningDate}

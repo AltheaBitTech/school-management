@@ -11,6 +11,7 @@ import Divider from '@mui/material/Divider';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import Typography from '@mui/material/Typography';
 import { FormEvent, useEffect, useState } from 'react';
 import { SubmitButton } from '@/components/forms/SubmitButton';
@@ -149,7 +150,7 @@ export function SubstituteDialog({ open, onClose, section, defaultDate, onChange
               ))}
             </TextField>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <TextField
+              <DateField
                 label="From"
                 type="date"
                 value={fromDate}
@@ -160,7 +161,7 @@ export function SubstituteDialog({ open, onClose, section, defaultDate, onChange
                 InputLabelProps={{ shrink: true }}
                 fullWidth
               />
-              <TextField
+              <DateField
                 label="To"
                 type="date"
                 value={toDate}

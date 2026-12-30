@@ -15,6 +15,14 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('@/lib/assets/assets-client', () => ({
+  getAssetAssignmentOptions: vi.fn().mockResolvedValue({
+    departments: [{ id: 'dept-1', name: 'IT' }],
+    staff: [
+      { id: 'staff-1', firstName: 'Assigned', lastName: 'Staff' },
+      { id: 'staff-2', firstName: 'New', lastName: 'Assignee' },
+    ],
+    students: [],
+  }),
   getAsset: vi.fn(),
   assignAsset: vi.fn(),
   unassignAsset: vi.fn(),
@@ -58,25 +66,6 @@ vi.mock('@/lib/assets/assets-client', () => ({
 }));
 
 vi.mock('@/lib/staff/staff-client', () => ({
-  listStaff: vi.fn().mockResolvedValue({
-    data: [
-      {
-        id: 'staff-1',
-        employeeCode: 'EMP-1',
-        firstName: 'Assigned',
-        lastName: 'Staff',
-        employmentStatus: 'ACTIVE',
-      },
-      {
-        id: 'staff-2',
-        employeeCode: 'EMP-2',
-        firstName: 'New',
-        lastName: 'Assignee',
-        employmentStatus: 'ACTIVE',
-      },
-    ],
-    meta: { page: 1, pageSize: 100, total: 2, totalPages: 1 },
-  }),
   getStaffDisplayName: (staff: { firstName: string; lastName: string }) =>
     `${staff.firstName} ${staff.lastName}`,
 }));
@@ -88,13 +77,6 @@ vi.mock('@/lib/students/students-client', () => ({
   }),
   getStudentDisplayName: (student: { firstName: string; lastName: string }) =>
     `${student.firstName} ${student.lastName}`,
-}));
-
-vi.mock('@/lib/departments/departments-client', () => ({
-  listDepartments: vi.fn().mockResolvedValue({
-    data: [{ id: 'dept-1', name: 'IT', code: 'IT', status: 'ACTIVE' }],
-    meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
-  }),
 }));
 
 import { assignAsset, getAsset, retireAsset } from '@/lib/assets/assets-client';

@@ -17,6 +17,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AuthenticatedUser } from '../auth/types/authenticated-user.types';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
+import { PermissionsService } from '../permissions/permissions.service';
 import { AssetsService } from './assets.service';
 import {
   AssignAssetDto,
@@ -39,7 +40,23 @@ import { ListAssetsQueryDto } from './dto/list-assets-query.dto';
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('assets')
 export class AssetsController {
-  constructor(private readonly assetsService: AssetsService) {}
+  constructor(
+    private readonly assetsService: AssetsService,
+    private readonly permissionsService: PermissionsService,
+  ) {}
+
+  @Get('assignment-options')
+  @RequirePermissions('asset.view')
+  @ApiOperation({ summary: 'Departments, staff and students available in asset pickers' })
+  async listAssignmentOptions(@CurrentUser() user: AuthenticatedUser) {
+    const permissions =
+      (await this.permissionsService.getEffectivePermissions(
+        user.userId,
+        user.organizationId,
+        user.activeRoleId ?? '',
+      )) ?? [];
+    return { data: await this.assetsService.listAssignmentOptions(user.organizationId, permissions) };
+  }
 
   @Get('categories')
   @RequirePermissions('asset.view')

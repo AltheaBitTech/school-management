@@ -1568,6 +1568,9 @@ model TransportStop {
   sequence       Int
   address        String?
   pickupTime     String?
+  dropTime       String?
+  /// Removed stops that still have assignment history are kept inactive.
+  active         Boolean @default(true)
 
   organization Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   route        TransportRoute               @relation(fields: [routeId], references: [id], onDelete: Cascade)

@@ -55,6 +55,10 @@ export class TransportStopInputDto {
   @IsOptional()
   @Matches(/^\d{2}:\d{2}$/)
   pickupTime?: string;
+
+  @IsOptional()
+  @Matches(/^\d{2}:\d{2}$/)
+  dropTime?: string;
 }
 
 export class ReplaceTransportStopsDto {
@@ -125,6 +129,29 @@ export class CreateTransportAssignmentDto {
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   effectiveTo?: string;
+}
+
+export class TransferTransportAssignmentDto {
+  @IsUUID()
+  routeId!: string;
+
+  @IsUUID()
+  stopId!: string;
+
+  @IsOptional()
+  @IsUUID()
+  vehicleId?: string | null;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Enter a valid start date.' })
+  effectiveFrom!: string;
+}
+
+export class MoveTransportStopStudentsDto {
+  @IsUUID()
+  stopId!: string;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Enter a valid start date.' })
+  effectiveFrom!: string;
 }
 
 export class EndTransportAssignmentDto {

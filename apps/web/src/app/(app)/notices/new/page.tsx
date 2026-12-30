@@ -11,6 +11,7 @@ import FormGroup from '@mui/material/FormGroup';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import Link from 'next/link';
 import CircularProgress from '@mui/material/CircularProgress';
 import { useRouter } from 'next/navigation';
@@ -277,7 +278,7 @@ export default function NewNoticePage() {
         </FormSection>
 
         <FormSection title="Schedule" description="Leave this empty to save a draft or publish now." maxWidth="100%">
-        <TextField
+        <DateField
           label="Schedule for"
           type="datetime-local"
           value={scheduleAt}

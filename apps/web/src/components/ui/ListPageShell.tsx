@@ -56,7 +56,12 @@ export function ListPageShell({
           </Button>
           <Paper
             variant="outlined"
-            sx={{ p: 2, display: { xs: filtersOpen ? 'block' : 'none', sm: 'block' } }}
+            sx={{
+              p: 2,
+              display: { xs: filtersOpen ? 'block' : 'none', sm: 'block' },
+              // A select sized only by its content collapses when the "All" option is empty.
+              '& > .MuiFormControl-root': { minWidth: { sm: 220 } },
+            }}
           >
             {filters}
           </Paper>

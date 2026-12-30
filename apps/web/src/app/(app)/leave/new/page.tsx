@@ -6,6 +6,8 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
+import { validateOptionalDate } from '@/lib/forms/validators';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
@@ -51,7 +53,11 @@ export default function NewLeaveRequestPage() {
       });
   }, []);
 
+  const invalidDate = validateOptionalDate(startDate) ?? validateOptionalDate(endDate);
   const dateRangeError = useMemo(() => {
+    if (validateOptionalDate(startDate) || validateOptionalDate(endDate)) {
+      return null;
+    }
     if (!startDate || !endDate) {
       return null;
     }
@@ -61,7 +67,7 @@ export default function NewLeaveRequestPage() {
     return null;
   }, [endDate, startDate]);
 
-  const canSubmit = Boolean(staffId && leaveTypeId && startDate && endDate && !dateRangeError);
+  const canSubmit = Boolean(!invalidDate && staffId && leaveTypeId && startDate && endDate && !dateRangeError);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -135,7 +141,7 @@ export default function NewLeaveRequestPage() {
             </MenuItem>
           ))}
         </TextField>
-        <TextField
+        <DateField
           label="Start date"
           type="date"
           value={startDate}
@@ -144,7 +150,7 @@ export default function NewLeaveRequestPage() {
           required
           fullWidth
         />
-        <TextField
+        <DateField
           label="End date"
           type="date"
           value={endDate}

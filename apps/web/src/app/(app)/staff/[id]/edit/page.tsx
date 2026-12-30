@@ -7,6 +7,7 @@ import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -230,7 +231,7 @@ export default function EditStaffPage() {
             helperText="Display title on profile. Not used for login permissions."
             fullWidth
           />
-          <TextField
+          <DateField
             label="Joining date"
             type="date"
             value={joiningDate}

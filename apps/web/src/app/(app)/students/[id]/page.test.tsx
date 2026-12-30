@@ -3,6 +3,8 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import StudentDetailPage from '@/app/(app)/students/[id]/page';
 import { ApiError } from '@/lib/api/client';
+import { localDateToday } from '@/lib/forms/validators';
+import { getStudentAttendanceHistory } from '@/lib/student-attendance/student-attendance-client';
 import { renderWithAppProviders } from '@/test/render-app';
 
 let currentSearch = '';
@@ -200,16 +202,25 @@ describe('StudentDetailPage', () => {
 
     expect(await screen.findByText('Attendance 50%')).toBeInTheDocument();
     expect(screen.getByText('Sick')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'This year' }));
+    const today = localDateToday();
+    await waitFor(() => {
+      expect(getStudentAttendanceHistory).toHaveBeenLastCalledWith(expect.any(String), {
+        from: `${today.slice(0, 4)}-01-01`,
+        to: today,
+      });
+    });
     resetFeatureFlagsCacheForTests();
   });
 
-  it('shows the results placeholder and updates the URL when switching tabs', async () => {
+  it('shows the results tab and updates the URL when switching tabs', async () => {
     currentSearch = 'tab=results';
     vi.mocked(getStudent).mockResolvedValue(activeStudent);
 
     renderWithAppProviders(<StudentDetailPage />);
 
-    expect(await screen.findByText(/report cards are coming soon/i)).toBeInTheDocument();
+    expect(await screen.findByText(/its results are released/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Documents' }));
     expect(replace).toHaveBeenCalledWith('/students/student-1?tab=documents', { scroll: false });

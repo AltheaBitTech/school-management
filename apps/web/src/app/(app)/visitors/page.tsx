@@ -9,6 +9,7 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import BadgeOutlined from '@mui/icons-material/BadgeOutlined';
 import Link from 'next/link';
@@ -153,7 +154,7 @@ export default function VisitorsPage() {
               </MenuItem>
             ))}
           </TextField>
-          <TextField
+          <DateField
             label="Date"
             type="date"
             value={date}

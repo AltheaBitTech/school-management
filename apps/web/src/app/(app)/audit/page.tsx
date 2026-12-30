@@ -1,6 +1,7 @@
 'use client';
 
 import Alert from '@mui/material/Alert';
+import Autocomplete from '@mui/material/Autocomplete';
 import Pagination from '@mui/material/Pagination';
 import Stack from '@mui/material/Stack';
 import TableBody from '@mui/material/TableBody';
@@ -8,6 +9,7 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import ManageSearchOutlined from '@mui/icons-material/ManageSearchOutlined';
 import { useEffect, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
@@ -15,7 +17,43 @@ import { AppTable, EmptyState, LoadingState } from '@/components/ui/AppTable';
 import { ListPageShell } from '@/components/ui/ListPageShell';
 import { ReportFilterPanel } from '@/components/ui/ReportFilterPanel';
 import { ApiError } from '@/lib/api/client';
-import { listAuditLogs, type AuditLogRow } from '@/lib/audit/audit-client';
+import {
+  formatAuditLabel,
+  getAuditFilterOptions,
+  listAuditLogs,
+  type AuditFilterOptions,
+  type AuditLogRow,
+} from '@/lib/audit/audit-client';
+
+const compact = (text: string) => text.toLowerCase().replace(/[\s_]+/g, '');
+
+function AuditFilter({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: string[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Autocomplete
+      options={options}
+      value={value || null}
+      onChange={(_, next) => onChange(next ?? '')}
+      getOptionLabel={formatAuditLabel}
+      filterOptions={(items, state) =>
+        items.filter((item) => compact(item).includes(compact(state.inputValue)))
+      }
+      autoHighlight
+      noOptionsText="No matching entries"
+      renderInput={(params) => <TextField {...params} label={label} placeholder="All" />}
+      sx={{ minWidth: 240 }}
+    />
+  );
+}
 
 function formatTimestamp(iso: string): string {
   const date = new Date(iso);
@@ -43,6 +81,12 @@ export default function AuditLogPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isForbidden, setIsForbidden] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [filterOptions, setFilterOptions] = useState<AuditFilterOptions>({ actions: [], entityTypes: [] });
+
+  useEffect(() => {
+    // The log list reports load and permission errors; the filters just stay empty.
+    getAuditFilterOptions().then(setFilterOptions).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -95,25 +139,25 @@ export default function AuditLogPage() {
       icon={ManageSearchOutlined}
       filters={
         <ReportFilterPanel>
-          <TextField
+          <AuditFilter
             label="Action"
+            options={filterOptions.actions}
             value={action}
-            onChange={(event) => {
-              setAction(event.target.value);
+            onChange={(next) => {
+              setAction(next);
               setPage(1);
             }}
-            sx={{ minWidth: 160 }}
           />
-          <TextField
+          <AuditFilter
             label="Entity type"
+            options={filterOptions.entityTypes}
             value={entityType}
-            onChange={(event) => {
-              setEntityType(event.target.value);
+            onChange={(next) => {
+              setEntityType(next);
               setPage(1);
             }}
-            sx={{ minWidth: 160 }}
           />
-          <TextField
+          <DateField
             label="From"
             type="date"
             value={fromDate}
@@ -123,7 +167,7 @@ export default function AuditLogPage() {
             }}
             InputLabelProps={{ shrink: true }}
           />
-          <TextField
+          <DateField
             label="To"
             type="date"
             value={toDate}
@@ -157,8 +201,8 @@ export default function AuditLogPage() {
               {logs.map((log) => (
                 <TableRow key={log.id} hover>
                   <TableCell>{formatTimestamp(log.createdAt)}</TableCell>
-                  <TableCell>{log.action}</TableCell>
-                  <TableCell>{log.entityType}</TableCell>
+                  <TableCell>{formatAuditLabel(log.action)}</TableCell>
+                  <TableCell>{formatAuditLabel(log.entityType)}</TableCell>
                   <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
                     {log.entityId.slice(0, 8)}…
                   </TableCell>

@@ -65,6 +65,13 @@ export class ComplaintsController {
     return { data: this.complaintsService.toDto(complaint) };
   }
 
+  @Get('assignees')
+  @RequirePermissions('complaint.assign')
+  @ApiOperation({ summary: 'List staff who can be assigned complaints' })
+  async listAssignees(@CurrentUser() user: AuthenticatedUser) {
+    return { data: await this.complaintsService.listAssignees(user.organizationId) };
+  }
+
   @Get(':id/attachments/:fileId')
   @RequirePermissions('complaint.view')
   @ApiOperation({ summary: 'Download a complaint attachment (complaint-scoped authorization)' })

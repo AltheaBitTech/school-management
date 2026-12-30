@@ -9,12 +9,13 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
-import { AppTable, EmptyState, LoadingState, TableIconLink } from '@/components/ui/AppTable';
+import { AppTable, EmptyState, LoadingState, TableIconLink, TablePaginationBar } from '@/components/ui/AppTable';
 import { DocumentTypeChip } from '@/components/ui/DocumentTypeChip';
 import { ListPageShell } from '@/components/ui/ListPageShell';
 import { StatusChip } from '@/components/ui/StatusChip';
@@ -37,6 +38,8 @@ export default function DocumentsPage() {
   const [documentTypeFilter, setDocumentTypeFilter] = useState<DocumentType | ''>('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
@@ -51,7 +54,7 @@ export default function DocumentsPage() {
 
       try {
         const response = await listDocuments({
-          page: 1,
+          page,
           pageSize: 25,
           documentType: documentTypeFilter || undefined,
           fromDate: fromDate || undefined,
@@ -59,6 +62,7 @@ export default function DocumentsPage() {
         });
         if (!cancelled) {
           setDocuments(response.data);
+          setTotalPages(response.meta.totalPages);
         }
       } catch (error) {
         if (cancelled) {
@@ -81,7 +85,7 @@ export default function DocumentsPage() {
     return () => {
       cancelled = true;
     };
-  }, [documentTypeFilter, fromDate, toDate]);
+  }, [documentTypeFilter, fromDate, toDate, page]);
 
   if (isForbidden) {
     return <ForbiddenState />;
@@ -112,7 +116,10 @@ export default function DocumentsPage() {
         select
         label="Document type"
         value={documentTypeFilter}
-        onChange={(event) => setDocumentTypeFilter(event.target.value as DocumentType | '')}
+        onChange={(event) => {
+          setDocumentTypeFilter(event.target.value as DocumentType | '');
+          setPage(1);
+        }}
         sx={{ minWidth: 220, maxWidth: 320 }}
       >
         <MenuItem value="">All types</MenuItem>
@@ -122,19 +129,25 @@ export default function DocumentsPage() {
           </MenuItem>
         ))}
       </TextField>
-      <TextField
+      <DateField
         label="From"
         type="date"
         value={fromDate}
-        onChange={(event) => setFromDate(event.target.value)}
+        onChange={(event) => {
+          setFromDate(event.target.value);
+          setPage(1);
+        }}
         InputLabelProps={{ shrink: true }}
         sx={{ minWidth: 180 }}
       />
-      <TextField
+      <DateField
         label="To"
         type="date"
         value={toDate}
-        onChange={(event) => setToDate(event.target.value)}
+        onChange={(event) => {
+          setToDate(event.target.value);
+          setPage(1);
+        }}
         InputLabelProps={{ shrink: true }}
         sx={{ minWidth: 180 }}
       />
@@ -194,6 +207,9 @@ export default function DocumentsPage() {
             ))}
           </TableBody>
         </AppTable>
+      ) : null}
+      {!isLoading && !errorMessage ? (
+        <TablePaginationBar page={page} totalPages={totalPages} onPageChange={setPage} />
       ) : null}
     </ListPageShell>
   );

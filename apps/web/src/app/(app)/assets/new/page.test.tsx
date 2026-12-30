@@ -18,35 +18,21 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('@/lib/assets/assets-client', () => ({
+  getAssetAssignmentOptions: vi.fn().mockResolvedValue({
+    departments: [{ id: 'dept-1', name: 'IT' }],
+    staff: [
+      { id: 'staff-1', firstName: 'Assigned', lastName: 'Staff' },
+      { id: 'staff-2', firstName: 'New', lastName: 'Assignee' },
+    ],
+    students: [],
+  }),
   createAsset: vi.fn(),
   listAssetCategories: vi.fn().mockResolvedValue([
     { id: 'cat-1', name: 'Laptops', code: 'LAPTOPS', status: 'ACTIVE' },
   ]),
 }));
 
-vi.mock('@/lib/departments/departments-client', () => ({
-  listDepartments: vi.fn().mockResolvedValue({
-    data: [{ id: 'dept-1', name: 'IT', code: 'IT', status: 'ACTIVE' }],
-    meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
-  }),
-}));
-
 vi.mock('@/lib/staff/staff-client', () => ({
-  listStaff: vi.fn().mockResolvedValue({
-    data: [
-      {
-        id: 'staff-1',
-        organizationId: 'org-1',
-        employeeCode: 'EMP-1',
-        firstName: 'Assigned',
-        lastName: 'Staff',
-        employmentStatus: 'ACTIVE',
-        createdAt: '2026-09-01T00:00:00.000Z',
-        updatedAt: '2026-09-01T00:00:00.000Z',
-      },
-    ],
-    meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
-  }),
   getStaffDisplayName: (staff: { firstName: string; lastName: string }) =>
     `${staff.firstName} ${staff.lastName}`,
 }));

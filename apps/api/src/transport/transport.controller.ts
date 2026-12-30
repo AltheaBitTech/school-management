@@ -11,7 +11,9 @@ import {
   CreateTransportRouteDto,
   CreateTransportVehicleDto,
   EndTransportAssignmentDto,
+  MoveTransportStopStudentsDto,
   ReplaceTransportStopsDto,
+  TransferTransportAssignmentDto,
   UpdateTransportRouteDto,
   UpdateTransportVehicleDto,
 } from './dto/transport.dto';
@@ -90,8 +92,8 @@ export class TransportController {
   @RequirePermissions('transport.view')
   listAssignments(
     @CurrentUser() user: AuthenticatedUser,
-    @Query('studentId') studentId?: string,
-    @Query('routeId') routeId?: string,
+    @Query('studentId', new ParseUUIDPipe({ optional: true })) studentId?: string,
+    @Query('routeId', new ParseUUIDPipe({ optional: true })) routeId?: string,
   ) {
     return this.transportService.listAssignments(user.organizationId, { studentId, routeId });
   }
@@ -109,7 +111,29 @@ export class TransportController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: EndTransportAssignmentDto,
   ) {
-    return this.transportService.endAssignment(user.organizationId, id, body.effectiveTo).then((data) => ({ data }));
+    return this.transportService.endAssignment(user, id, body.effectiveTo).then((data) => ({ data }));
+  }
+
+  @Post('assignments/:id/transfer')
+  @RequirePermissions('transport.assign')
+  @ApiOperation({ summary: 'Move a student to another stop, route or vehicle, keeping history' })
+  transferAssignment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: TransferTransportAssignmentDto,
+  ) {
+    return this.transportService.transferAssignment(user, id, body).then((data) => ({ data }));
+  }
+
+  @Post('stops/:id/move-students')
+  @RequirePermissions('transport.assign')
+  @ApiOperation({ summary: 'Move all riders of a stop to another stop on the same route' })
+  moveStopStudents(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: MoveTransportStopStudentsDto,
+  ) {
+    return this.transportService.moveStopStudents(user, id, body).then((data) => ({ data }));
   }
 }
 

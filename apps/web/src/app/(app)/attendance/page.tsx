@@ -10,6 +10,7 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import { useEffect, useMemo, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
 import { AttendanceFeatureGate } from '@/components/features/AttendanceFeatureGate';
@@ -196,7 +197,7 @@ function AttendancePageContent() {
       icon={FactCheckOutlined}
       filters={
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-        <TextField
+        <DateField
           label="Attendance date"
           type="date"
           value={attendanceDate}

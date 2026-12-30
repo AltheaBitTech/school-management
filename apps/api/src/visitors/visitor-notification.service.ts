@@ -19,6 +19,7 @@ export class VisitorNotificationService {
     const visitor = await this.prisma.visitor.findFirst({
       where: { id: visitorId, organizationId },
       include: {
+        organization: { select: { settings: { select: { timezone: true } } } },
         hostStaff: {
           select: {
             userId: true,
@@ -48,7 +49,7 @@ export class VisitorNotificationService {
         visitorName: visitor.name.trim(),
         visitorCode: visitor.visitorCode,
         purpose: visitor.purpose.trim(),
-        checkInAt: formatDocumentDateTime(visitor.checkInAt),
+        checkInAt: formatDocumentDateTime(visitor.checkInAt, visitor.organization.settings?.timezone),
       },
       requestId,
       metadata: { visitorId: visitor.id },

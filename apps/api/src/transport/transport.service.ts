@@ -3,11 +3,44 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, StudentTransportAssignment } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
+import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from '../audit/constants/audit.constants';
+import { AuthenticatedUser } from '../auth/types/authenticated-user.types';
 import { getLocalDateString } from '../dashboard/utils/dashboard-date.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { getStudentDisplayName } from '../students/utils/student-display.util';
-import { coversDate, rangesOverlap } from './utils/transport-dates.util';
+import { addDays, coversDate, rangesOverlap } from './utils/transport-dates.util';
+
+const activeStops = { where: { active: true }, orderBy: { sequence: 'asc' } } satisfies Prisma.TransportRoute$stopsArgs;
+const day = (value: Date) => value.toISOString().slice(0, 10);
+const endDay = (value: Date | null) => (value ? day(value) : null);
+const toDate = (value: string) => new Date(`${value}T00:00:00.000Z`);
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+interface TransferTarget {
+  routeId: string;
+  stopId: string;
+  vehicleId?: string | null;
+  effectiveFrom: string;
+}
+
+function assertDate(value: string) {
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(value) ? toDate(value) : null;
+  if (!parsed || Number.isNaN(parsed.getTime()) || day(parsed) !== value) {
+    throw new BadRequestException({ message: 'Enter a valid date.' });
+  }
+}
+
+function snapshot(row: StudentTransportAssignment) {
+  return {
+    routeId: row.routeId,
+    stopId: row.stopId,
+    vehicleId: row.vehicleId,
+    effectiveFrom: day(row.effectiveFrom),
+    effectiveTo: endDay(row.effectiveTo),
+  };
+}
 
 const assignmentInclude = {
   student: true,
@@ -18,14 +51,17 @@ const assignmentInclude = {
 
 @Injectable()
 export class TransportService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditService: AuditService,
+  ) {}
 
   async listRoutes(organizationId: string) {
-    const today = this.startOfUtcDay(new Date());
+    const today = toDate(await this.today(organizationId));
     const [data, counts] = await Promise.all([
       this.prisma.transportRoute.findMany({
         where: { organizationId },
-        include: { stops: { orderBy: { sequence: 'asc' } } },
+        include: { stops: activeStops },
         orderBy: { name: 'asc' },
       }),
       this.prisma.studentTransportAssignment.groupBy({
@@ -48,7 +84,7 @@ export class TransportService {
   }
 
   async listUnassignedStudents(organizationId: string) {
-    const today = this.startOfUtcDay(new Date());
+    const today = toDate(await this.today(organizationId));
     const assigned = await this.prisma.studentTransportAssignment.findMany({
       where: {
         organizationId,
@@ -107,20 +143,20 @@ export class TransportService {
         ...(input.name !== undefined ? { name: input.name.trim() } : {}),
         ...(input.active !== undefined ? { active: input.active } : {}),
       },
-      include: { stops: { orderBy: { sequence: 'asc' } } },
+      include: { stops: activeStops },
     });
   }
 
   async replaceStops(
     organizationId: string,
     routeId: string,
-    stops: Array<{ id?: string; name: string; address?: string; pickupTime?: string }>,
+    stops: Array<{ id?: string; name: string; address?: string; pickupTime?: string; dropTime?: string }>,
   ) {
     await this.requireRoute(organizationId, routeId);
     const seen = new Set<string>();
     for (const stop of stops) {
-      if (stop.pickupTime && !/^\d{2}:\d{2}$/.test(stop.pickupTime)) {
-        throw new BadRequestException({ message: 'Pickup time must use HH:mm.' });
+      if ((stop.pickupTime && !TIME_PATTERN.test(stop.pickupTime)) || (stop.dropTime && !TIME_PATTERN.test(stop.dropTime))) {
+        throw new BadRequestException({ message: 'Pickup and drop-off times must use HH:mm.' });
       }
       const key = stop.name.trim().toLowerCase();
       if (seen.has(key)) {
@@ -128,28 +164,52 @@ export class TransportService {
       }
       seen.add(key);
     }
+    const today = toDate(await this.today(organizationId));
 
     await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.transportStop.findMany({
-        where: { organizationId, routeId },
-      });
-      const existingById = new Map(existing.map((stop) => [stop.id, stop]));
-      const assignedStops = await tx.studentTransportAssignment.findMany({
-        where: { organizationId, routeId },
-        select: { stopId: true },
-        distinct: ['stopId'],
-      });
-      const assignedStopIds = new Set(assignedStops.map((row) => row.stopId));
-      const keptIds = new Set(stops.map((stop) => stop.id).filter((id): id is string => Boolean(id)));
-
-      for (const stopId of assignedStopIds) {
-        if (!keptIds.has(stopId)) {
-          throw new BadRequestException({
-            message:
-              'A stop that students are assigned to cannot be removed. Keep that stop, or end those assignments first. You can still add a stop or edit its details.',
-          });
+      const existing = await tx.transportStop.findMany({ where: { organizationId, routeId } });
+      const existingById = new Map(existing.filter((stop) => stop.active).map((stop) => [stop.id, stop]));
+      const keptIds = new Set<string>();
+      for (const stop of stops) {
+        if (!stop.id) continue;
+        if (!existingById.has(stop.id) || keptIds.has(stop.id)) {
+          throw new BadRequestException({ message: 'One of the stops does not belong to this route.' });
         }
+        keptIds.add(stop.id);
       }
+
+      const removed = [...existingById.values()].filter((stop) => !keptIds.has(stop.id));
+      const usedBy = removed.length
+        ? await tx.studentTransportAssignment.findMany({
+            where: { organizationId, stopId: { in: removed.map((stop) => stop.id) } },
+            select: { stopId: true, effectiveTo: true },
+          })
+        : [];
+      const inUse = usedBy.find((row) => row.effectiveTo === null || row.effectiveTo >= today);
+      if (inUse) {
+        throw new BadRequestException({
+          message: `Students are still assigned to ${existingById.get(inUse.stopId)?.name}. Move them to another stop before removing it.`,
+        });
+      }
+
+      const withHistory = new Set(usedBy.map((row) => row.stopId));
+      const deletable = removed.filter((stop) => !withHistory.has(stop.id)).map((stop) => stop.id);
+      if (deletable.length > 0) {
+        await tx.transportStop.deleteMany({ where: { id: { in: deletable }, organizationId, routeId } });
+      }
+      if (withHistory.size > 0) {
+        await tx.transportStop.updateMany({
+          where: { id: { in: [...withHistory] }, organizationId, routeId },
+          data: { active: false },
+        });
+      }
+
+      // Park every row above the final range so renumbering cannot hit the unique (route, sequence) index.
+      const offset = Math.max(0, ...existing.map((stop) => stop.sequence)) + stops.length + 1;
+      await tx.transportStop.updateMany({
+        where: { organizationId, routeId },
+        data: { sequence: { increment: offset } },
+      });
 
       for (const [index, stop] of stops.entries()) {
         const data = {
@@ -157,30 +217,24 @@ export class TransportService {
           sequence: index + 1,
           address: stop.address?.trim() || null,
           pickupTime: stop.pickupTime || null,
+          dropTime: stop.dropTime || null,
         };
         if (stop.id) {
-          if (!existingById.has(stop.id)) {
-            throw new BadRequestException({ message: 'One of the stops does not belong to this route.' });
-          }
           await tx.transportStop.update({ where: { id: stop.id }, data });
-          continue;
+        } else {
+          await tx.transportStop.create({ data: { organizationId, routeId, ...data } });
         }
-        await tx.transportStop.create({
-          data: { organizationId, routeId, ...data },
-        });
       }
 
-      const removableIds = existing
-        .filter((stop) => !keptIds.has(stop.id) && !assignedStopIds.has(stop.id))
-        .map((stop) => stop.id);
-      if (removableIds.length > 0) {
-        await tx.transportStop.deleteMany({ where: { id: { in: removableIds }, organizationId, routeId } });
+      const retired = existing.filter((stop) => !stop.active || withHistory.has(stop.id));
+      for (const [index, stop] of retired.entries()) {
+        await tx.transportStop.update({ where: { id: stop.id }, data: { sequence: stops.length + index + 1 } });
       }
     });
 
     return this.prisma.transportRoute.findFirst({
       where: { id: routeId, organizationId },
-      include: { stops: { orderBy: { sequence: 'asc' } } },
+      include: { stops: activeStops },
     });
   }
 
@@ -251,7 +305,7 @@ export class TransportService {
         ...(filters.routeId ? { routeId: filters.routeId } : {}),
       },
       include: assignmentInclude,
-      orderBy: { effectiveFrom: 'desc' },
+      orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
     });
     return { data: data.map((row) => this.toAssignment(row)) };
   }
@@ -261,42 +315,197 @@ export class TransportService {
     input: { studentId: string; routeId: string; stopId: string; vehicleId?: string; effectiveFrom: string; effectiveTo?: string },
   ) {
     await this.assertAssignmentShape(organizationId, input);
-    await this.assertNoOverlap(organizationId, input.studentId, input.effectiveFrom, input.effectiveTo ?? null);
-    if (input.vehicleId) {
-      await this.assertCapacity(organizationId, input.vehicleId, input.effectiveFrom);
-    }
-    const created = await this.prisma.studentTransportAssignment.create({
-      data: {
-        organizationId,
-        studentId: input.studentId,
-        routeId: input.routeId,
-        stopId: input.stopId,
-        vehicleId: input.vehicleId || null,
-        effectiveFrom: new Date(`${input.effectiveFrom}T00:00:00.000Z`),
-        effectiveTo: input.effectiveTo ? new Date(`${input.effectiveTo}T00:00:00.000Z`) : null,
-      },
-      include: assignmentInclude,
+    const created = await this.prisma.$transaction(async (tx) => {
+      await this.lockStudent(tx, organizationId, input.studentId);
+      await this.assertNoOverlap(tx, organizationId, input.studentId, input.effectiveFrom, input.effectiveTo ?? null);
+      if (input.vehicleId) {
+        await this.assertCapacity(tx, organizationId, input.vehicleId, input.effectiveFrom);
+      }
+      return tx.studentTransportAssignment.create({
+        data: {
+          organizationId,
+          studentId: input.studentId,
+          routeId: input.routeId,
+          stopId: input.stopId,
+          vehicleId: input.vehicleId || null,
+          effectiveFrom: toDate(input.effectiveFrom),
+          effectiveTo: input.effectiveTo ? toDate(input.effectiveTo) : null,
+        },
+        include: assignmentInclude,
+      });
     });
     return this.toAssignment(created);
   }
 
-  async endAssignment(organizationId: string, assignmentId: string, effectiveTo: string) {
-    const existing = await this.prisma.studentTransportAssignment.findFirst({
-      where: { id: assignmentId, organizationId },
-    });
-    if (!existing) {
-      throw new NotFoundException({ message: 'Transport assignment not found' });
-    }
-    const from = existing.effectiveFrom.toISOString().slice(0, 10);
-    if (effectiveTo < from) {
-      throw new BadRequestException({ message: 'End date must be on or after the start date.' });
-    }
-    const updated = await this.prisma.studentTransportAssignment.update({
-      where: { id: assignmentId },
-      data: { effectiveTo: new Date(`${effectiveTo}T00:00:00.000Z`) },
-      include: assignmentInclude,
+  async endAssignment(actor: AuthenticatedUser, assignmentId: string, effectiveTo: string) {
+    assertDate(effectiveTo);
+    const { organizationId } = actor;
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const existing = await this.lockAssignment(tx, organizationId, assignmentId);
+      const from = day(existing.effectiveFrom);
+      if (effectiveTo < from) {
+        throw new BadRequestException({ message: 'End date must be on or after the start date.' });
+      }
+      await this.assertNoOverlap(tx, organizationId, existing.studentId, from, effectiveTo, existing.id);
+      const row = await tx.studentTransportAssignment.update({
+        where: { id: existing.id },
+        data: { effectiveTo: toDate(effectiveTo) },
+        include: assignmentInclude,
+      });
+      await this.auditService.record(
+        {
+          organizationId,
+          actorUserId: actor.userId,
+          action: AUDIT_ACTIONS.TRANSPORT_ASSIGNMENT_ENDED,
+          entityType: AUDIT_ENTITY_TYPES.TRANSPORT_ASSIGNMENT,
+          entityId: existing.id,
+          before: snapshot(existing),
+          after: snapshot(row),
+        },
+        tx,
+      );
+      return row;
     });
     return this.toAssignment(updated);
+  }
+
+  /** Closes the current assignment the day before and opens a new one, keeping history. */
+  async transferAssignment(actor: AuthenticatedUser, assignmentId: string, target: TransferTarget) {
+    assertDate(target.effectiveFrom);
+    await this.assertTarget(actor.organizationId, target);
+    const moved = await this.prisma.$transaction(async (tx) => {
+      const existing = await this.lockAssignment(tx, actor.organizationId, assignmentId);
+      if (
+        existing.stopId === target.stopId &&
+        (existing.vehicleId ?? null) === (target.vehicleId || null)
+      ) {
+        throw new BadRequestException({ message: 'Choose a different stop, route or vehicle.' });
+      }
+      return this.moveAssignment(tx, actor, existing, target);
+    });
+    return this.toAssignment(moved);
+  }
+
+  /** Moves every current and upcoming rider of one stop to another stop on the same route. */
+  async moveStopStudents(
+    actor: AuthenticatedUser,
+    fromStopId: string,
+    input: { stopId: string; effectiveFrom: string },
+  ) {
+    assertDate(input.effectiveFrom);
+    const { organizationId } = actor;
+    if (fromStopId === input.stopId) {
+      throw new BadRequestException({ message: 'Choose a different stop.' });
+    }
+    const source = await this.prisma.transportStop.findFirst({ where: { id: fromStopId, organizationId } });
+    if (!source) {
+      throw new NotFoundException({ message: 'Stop not found' });
+    }
+    await this.assertTarget(organizationId, { routeId: source.routeId, stopId: input.stopId });
+
+    const moved = await this.prisma.$transaction(
+      async (tx) => {
+        const rows = await tx.studentTransportAssignment.findMany({
+          where: {
+            organizationId,
+            stopId: fromStopId,
+            OR: [{ effectiveTo: null }, { effectiveTo: { gte: toDate(input.effectiveFrom) } }],
+          },
+          orderBy: { studentId: 'asc' },
+        });
+        for (const row of rows) {
+          const existing = await this.lockAssignment(tx, organizationId, row.id);
+          if (existing.stopId !== fromStopId) continue;
+          const start = day(existing.effectiveFrom);
+          await this.moveAssignment(tx, actor, existing, {
+            routeId: source.routeId,
+            stopId: input.stopId,
+            vehicleId: existing.vehicleId,
+            effectiveFrom: start > input.effectiveFrom ? start : input.effectiveFrom,
+          });
+        }
+        return rows.length;
+      },
+      { maxWait: 10_000, timeout: 60_000 },
+    );
+    return { moved };
+  }
+
+  private async moveAssignment(
+    tx: Prisma.TransactionClient,
+    actor: AuthenticatedUser,
+    existing: StudentTransportAssignment,
+    target: TransferTarget,
+  ) {
+    const { organizationId } = actor;
+    const from = day(existing.effectiveFrom);
+    const to = endDay(existing.effectiveTo);
+    if (target.effectiveFrom < from || (to !== null && target.effectiveFrom > to)) {
+      throw new BadRequestException({
+        message: 'The change date must fall within the current assignment period.',
+      });
+    }
+    const vehicleId = target.vehicleId || null;
+    if (vehicleId && vehicleId !== existing.vehicleId) {
+      await this.assertCapacity(tx, organizationId, vehicleId, target.effectiveFrom);
+    }
+
+    const next = { routeId: target.routeId, stopId: target.stopId, vehicleId };
+    let row;
+    if (target.effectiveFrom === from) {
+      // Same-day correction: there is no earlier period to keep. The audit entry holds the old values.
+      row = await tx.studentTransportAssignment.update({
+        where: { id: existing.id },
+        data: next,
+        include: assignmentInclude,
+      });
+    } else {
+      await tx.studentTransportAssignment.update({
+        where: { id: existing.id },
+        data: { effectiveTo: toDate(addDays(target.effectiveFrom, -1)) },
+      });
+      row = await tx.studentTransportAssignment.create({
+        data: {
+          ...next,
+          organizationId,
+          studentId: existing.studentId,
+          effectiveFrom: toDate(target.effectiveFrom),
+          effectiveTo: existing.effectiveTo,
+        },
+        include: assignmentInclude,
+      });
+    }
+    await this.auditService.record(
+      {
+        organizationId,
+        actorUserId: actor.userId,
+        action: AUDIT_ACTIONS.TRANSPORT_ASSIGNMENT_TRANSFERRED,
+        entityType: AUDIT_ENTITY_TYPES.TRANSPORT_ASSIGNMENT,
+        entityId: row.id,
+        before: snapshot(existing),
+        after: snapshot(row),
+        metadata: { previousAssignmentId: existing.id, studentId: existing.studentId },
+      },
+      tx,
+    );
+    return row;
+  }
+
+  /** Serializes assignment changes per student so two requests cannot both pass the overlap check. */
+  private async lockStudent(tx: Prisma.TransactionClient, organizationId: string, studentId: string) {
+    await tx.$queryRaw`SELECT id FROM "Student" WHERE id = ${studentId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+  }
+
+  private async lockAssignment(tx: Prisma.TransactionClient, organizationId: string, assignmentId: string) {
+    const found = await tx.studentTransportAssignment.findFirst({
+      where: { id: assignmentId, organizationId },
+      select: { studentId: true },
+    });
+    if (!found) {
+      throw new NotFoundException({ message: 'Transport assignment not found' });
+    }
+    await this.lockStudent(tx, organizationId, found.studentId);
+    return tx.studentTransportAssignment.findFirstOrThrow({ where: { id: assignmentId, organizationId } });
   }
 
   async currentForStudent(organizationId: string, studentId: string) {
@@ -367,6 +576,7 @@ export class TransportService {
       routeName: full.routeName,
       stopName: full.stopName,
       pickupTime: row.stop.pickupTime,
+      dropTime: row.stop.dropTime,
       vehicleRegistration: full.vehicleRegistration,
       driverName: full.driverName,
     };
@@ -386,35 +596,60 @@ export class TransportService {
     if (!student) {
       throw new NotFoundException({ message: 'Student not found' });
     }
-    const stop = await this.prisma.transportStop.findFirst({ where: { id: input.stopId, organizationId } });
-    if (!stop || stop.routeId !== input.routeId) {
+    assertDate(input.effectiveFrom);
+    if (input.effectiveTo) assertDate(input.effectiveTo);
+    await this.assertTarget(organizationId, input);
+  }
+
+  private async assertTarget(organizationId: string, input: { routeId: string; stopId: string; vehicleId?: string | null }) {
+    const stop = await this.prisma.transportStop.findFirst({
+      where: { id: input.stopId, organizationId },
+      include: { route: { select: { active: true } } },
+    });
+    if (!stop || stop.routeId !== input.routeId || !stop.active) {
       throw new BadRequestException({ message: 'Choose a stop on the selected route.' });
     }
+    if (!stop.route.active) {
+      throw new BadRequestException({ message: 'That route is inactive.' });
+    }
     if (input.vehicleId) {
-      await this.requireVehicle(organizationId, input.vehicleId);
+      const vehicle = await this.requireVehicle(organizationId, input.vehicleId);
+      if (!vehicle.active) {
+        throw new BadRequestException({ message: 'That vehicle is inactive.' });
+      }
     }
   }
 
-  private async assertNoOverlap(organizationId: string, studentId: string, from: string, to: string | null, ignoreId?: string) {
-    const existing = await this.prisma.studentTransportAssignment.findMany({
+  private async assertNoOverlap(
+    tx: Prisma.TransactionClient,
+    organizationId: string,
+    studentId: string,
+    from: string,
+    to: string | null,
+    ignoreId?: string,
+  ) {
+    const existing = await tx.studentTransportAssignment.findMany({
       where: { organizationId, studentId, ...(ignoreId ? { id: { not: ignoreId } } : {}) },
     });
-    const clash = existing.some((row) =>
-      rangesOverlap(from, to, row.effectiveFrom.toISOString().slice(0, 10), row.effectiveTo?.toISOString().slice(0, 10) ?? null),
-    );
+    const clash = existing.some((row) => rangesOverlap(from, to, day(row.effectiveFrom), endDay(row.effectiveTo)));
     if (clash) {
-      throw new BadRequestException({ message: 'This student already has transport covering those dates.' });
+      throw new BadRequestException({
+        message: 'This student already has transport covering those dates. Use Change on their current assignment to move them.',
+      });
     }
   }
 
-  private async assertCapacity(organizationId: string, vehicleId: string, day: string) {
-    const vehicle = await this.requireVehicle(organizationId, vehicleId);
-    const rows = await this.prisma.studentTransportAssignment.findMany({
-      where: { organizationId, vehicleId },
+  private async assertCapacity(tx: Prisma.TransactionClient, organizationId: string, vehicleId: string, onDay: string) {
+    await tx.$queryRaw`SELECT id FROM "TransportVehicle" WHERE id = ${vehicleId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+    const vehicle = await tx.transportVehicle.findFirstOrThrow({ where: { id: vehicleId, organizationId } });
+    const active = await tx.studentTransportAssignment.count({
+      where: {
+        organizationId,
+        vehicleId,
+        effectiveFrom: { lte: toDate(onDay) },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gte: toDate(onDay) } }],
+      },
     });
-    const active = rows.filter((row) =>
-      coversDate(row.effectiveFrom.toISOString().slice(0, 10), row.effectiveTo?.toISOString().slice(0, 10) ?? null, day),
-    ).length;
     if (active >= vehicle.capacity) {
       throw new BadRequestException({ message: 'That vehicle is already at capacity for this date.' });
     }
@@ -443,10 +678,6 @@ export class TransportService {
   private async requireStaff(organizationId: string, staffId: string) {
     const staff = await this.prisma.staff.findFirst({ where: { id: staffId, organizationId } });
     if (!staff) throw new BadRequestException({ message: 'Driver must be a staff member in this institution.' });
-  }
-
-  private startOfUtcDay(value: Date): Date {
-    return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()));
   }
 
   private rethrowUnique(error: unknown, message: string): never {

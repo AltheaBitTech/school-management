@@ -14,6 +14,7 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import Typography from '@mui/material/Typography';
 import type { ChangeEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
@@ -32,6 +33,7 @@ import {
 import { isLeaveReportForbiddenError } from '@/lib/reports/leave-report-errors';
 import { getLeaveReport, type LeaveReport } from '@/lib/reports/leave-reports-client';
 import { ResponsiveTable } from '@/components/ui/AppTable';
+import { LeaveDepartmentsMobile, LeaveRecordsMobile, LeaveSummaryMobile } from './LeaveReportMobile';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 
@@ -158,7 +160,7 @@ export default function LeaveReportPage() {
       />
 
       <ReportFilterPanel>
-        <TextField
+        <DateField
           label="Date (single day)"
           type="date"
           value={date}
@@ -170,7 +172,7 @@ export default function LeaveReportPage() {
           }}
           InputLabelProps={{ shrink: true }}
         />
-        <TextField
+        <DateField
           label="From"
           type="date"
           value={startDate}
@@ -178,7 +180,7 @@ export default function LeaveReportPage() {
           onChange={updateFilter(setStartDate)}
           InputLabelProps={{ shrink: true }}
         />
-        <TextField
+        <DateField
           label="To"
           type="date"
           value={endDate}
@@ -245,6 +247,9 @@ export default function LeaveReportPage() {
               : `No leave-period date filter (showing matching requests across all dates)`}
           </Typography>
 
+          {isMobile ? (
+            <LeaveSummaryMobile summary={report.summary} />
+          ) : (
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <Card sx={{ flex: 1 }}>
               <CardContent>
@@ -271,6 +276,7 @@ export default function LeaveReportPage() {
               </CardContent>
             </Card>
           </Stack>
+          )}
 
           <Typography variant="body2" color="text.secondary">
             Approved leave days in filter: {summary?.leaveDaysApproved ?? 0}
@@ -280,18 +286,7 @@ export default function LeaveReportPage() {
             <Box>
               <Typography variant="h6" gutterBottom>By department</Typography>
               {isMobile ? (
-                <Stack spacing={1.25}>
-                  {report.breakdown.byDepartment.map((row) => (
-                    <Card key={row.departmentId ?? 'unassigned'} variant="outlined">
-                      <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                        <Typography sx={{ fontWeight: 650 }}>{row.departmentName}</Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          {row.total} requests · {row.pending} pending · {row.approved} approved · {row.rejected} rejected · {row.leaveDays} leave days
-                        </Typography>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </Stack>
+                <LeaveDepartmentsMobile rows={report.breakdown.byDepartment} />
               ) : (
               <ResponsiveTable size="small">
                 <TableHead>
@@ -354,26 +349,7 @@ export default function LeaveReportPage() {
           ) : (
             <>
               {isMobile ? (
-                <Stack spacing={1.25}>
-                  {report.data.map((record) => (
-                    <Card key={record.id} variant="outlined">
-                      <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                        <Stack direction="row" justifyContent="space-between" spacing={1}>
-                          <Stack spacing={0.25}>
-                            <Typography sx={{ fontWeight: 650 }}>{record.staffName}</Typography>
-                            <Typography variant="body2" color="text.secondary">
-                              {record.departmentName ?? 'No department'} · {record.leaveTypeName}
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary">
-                              {record.startDate}{record.endDate !== record.startDate ? ` → ${record.endDate}` : ''} · {record.duration} day{record.duration === 1 ? '' : 's'}
-                            </Typography>
-                          </Stack>
-                          <Typography variant="body2">{formatLeaveStatus(record.status)}</Typography>
-                        </Stack>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </Stack>
+                <LeaveRecordsMobile records={report.data} />
               ) : (
               <ResponsiveTable size="small">
                 <TableHead>

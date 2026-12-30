@@ -9,14 +9,21 @@ export function formatDocumentDate(value: Date): string {
   });
 }
 
-export function formatDocumentDateTime(value: Date): string {
-  return value.toLocaleString('en-IN', {
+/** Formats in the institution's timezone; the server clock (UTC on Vercel) is never implied. */
+export function formatDocumentDateTime(value: Date, timezone?: string | null): string {
+  const options: Intl.DateTimeFormatOptions = {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-  });
+    timeZoneName: 'short',
+  };
+  try {
+    return new Intl.DateTimeFormat('en-IN', { ...options, timeZone: timezone || 'UTC' }).format(value);
+  } catch {
+    return new Intl.DateTimeFormat('en-IN', { ...options, timeZone: 'UTC' }).format(value);
+  }
 }
 
 export function formatSalaryMonth(value: string): string {

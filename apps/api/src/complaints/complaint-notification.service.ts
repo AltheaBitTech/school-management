@@ -3,6 +3,7 @@ import { ComplaintStatus } from '@prisma/client';
 import { NOTIFICATION_EVENT_KEYS } from '../notifications/constants/notification.constants';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { complaintHandlerRoleWhere } from './utils/complaint-access.util';
 @Injectable()
 export class ComplaintNotificationService {
   constructor(
@@ -55,7 +56,20 @@ export class ComplaintNotificationService {
         title: true,
         status: true,
         createdByUserId: true,
-        assignedToStaff: { select: { userId: true } },
+        assignedToStaff: {
+          select: {
+            userId: true,
+            user: {
+              select: {
+                userRoles: {
+                  where: { role: complaintHandlerRoleWhere(organizationId) },
+                  select: { id: true },
+                  take: 1,
+                },
+              },
+            },
+          },
+        },
       },
     });
 
@@ -74,7 +88,8 @@ export class ComplaintNotificationService {
     if (complaint.createdByUserId) {
       recipientIds.add(complaint.createdByUserId);
     }
-    if (complaint.assignedToStaff?.userId) {
+    // Older assignments may point at someone who cannot open the complaint.
+    if (complaint.assignedToStaff?.userId && complaint.assignedToStaff.user?.userRoles.length) {
       recipientIds.add(complaint.assignedToStaff.userId);
     }
 

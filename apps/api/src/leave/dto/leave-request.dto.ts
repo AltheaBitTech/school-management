@@ -1,7 +1,7 @@
+import { IsSupportedDate } from '../../common/decorators/is-supported-date.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { HalfDayPart } from '@prisma/client';
 import {
-  IsDateString,
   IsEnum,
   IsOptional,
   IsString,
@@ -21,11 +21,11 @@ export class CreateLeaveRequestDto {
   leaveTypeId!: string;
 
   @ApiProperty({ example: '2026-09-15' })
-  @IsDateString()
+  @IsSupportedDate()
   startDate!: string;
 
   @ApiProperty({ example: '2026-09-17' })
-  @IsDateString()
+  @IsSupportedDate()
   endDate!: string;
 
   @ApiPropertyOptional({ enum: HalfDayPart })

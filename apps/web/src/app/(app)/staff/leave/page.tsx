@@ -82,10 +82,13 @@ export default function StaffLeavePage() {
           ) : (
             <Stack spacing={1.5}>
               {balances.map((balance) => (
-                <Typography key={balance.id}>
-                  Available {balance.availableAmount} · Used {balance.usedAmount} · Pending{' '}
-                  {balance.pendingAmount} ({balance.periodStart} – {balance.periodEnd})
-                </Typography>
+                <div key={balance.id}>
+                  <Typography sx={{ fontWeight: 600 }}>{balance.leaveTypeName ?? 'Leave'}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Available {balance.availableAmount} · Used {balance.usedAmount} · Pending{' '}
+                    {balance.pendingAmount} ({balance.periodStart} – {balance.periodEnd})
+                  </Typography>
+                </div>
               ))}
             </Stack>
           )}

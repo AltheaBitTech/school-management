@@ -1,6 +1,9 @@
 'use client';
 
 import AnnouncementOutlined from '@mui/icons-material/AnnouncementOutlined';
+import DirectionsBusOutlined from '@mui/icons-material/DirectionsBusOutlined';
+import Box from '@mui/material/Box';
+import Divider from '@mui/material/Divider';
 import SchoolOutlined from '@mui/icons-material/SchoolOutlined';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -30,33 +33,66 @@ interface ChildTransport {
   routeName: string;
   stopName: string;
   pickupTime: string | null;
+  dropTime?: string | null;
   vehicleRegistration: string | null;
   driverName: string | null;
 }
 
-function formatChildTransport(assignment: ChildTransport | null | 'unavailable' | undefined): string {
-  if (assignment === undefined) {
-    return 'Loading transport…';
-  }
-  if (assignment === 'unavailable') {
-    return 'Transport details are unavailable.';
-  }
-  if (!assignment) {
-    return 'No transport assignment.';
-  }
+function Facts({ items }: { items: Array<[string, string | null | undefined]> }) {
+  return (
+    <Box
+      component="dl"
+      sx={{ m: 0, display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)' }, gap: 1.5 }}
+    >
+      {items
+        .filter(([, value]) => value)
+        .map(([label, value]) => (
+          <Box key={label} sx={{ minWidth: 0 }}>
+            <Typography component="dt" variant="caption" color="text.secondary">
+              {label}
+            </Typography>
+            <Typography component="dd" variant="body2" sx={{ m: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>
+              {value}
+            </Typography>
+          </Box>
+        ))}
+    </Box>
+  );
+}
 
-  const routeName = assignment.routeName.replace(/\s+route$/i, '').trim() || assignment.routeName;
-  const parts = [`Route: ${routeName}`, `Stop: ${assignment.stopName}`];
-  if (assignment.pickupTime) {
-    parts.push(`Pickup: ${assignment.pickupTime}`);
-  }
-  if (assignment.vehicleRegistration) {
-    parts.push(`Bus: ${assignment.vehicleRegistration}`);
-  }
-  if (assignment.driverName) {
-    parts.push(`Driver: ${assignment.driverName}`);
-  }
-  return parts.join(' · ');
+function TransportDetails({ assignment }: { assignment: ChildTransport | null | 'unavailable' | undefined }) {
+  const note =
+    assignment === undefined
+      ? 'Loading transport…'
+      : assignment === 'unavailable'
+        ? 'Transport details are unavailable.'
+        : assignment === null
+          ? 'No transport assignment.'
+          : null;
+  return (
+    <Stack spacing={1.25}>
+      <Stack direction="row" spacing={1} alignItems="center">
+        <DirectionsBusOutlined color="primary" fontSize="small" />
+        <Typography variant="subtitle2">Transport</Typography>
+      </Stack>
+      {assignment && assignment !== 'unavailable' ? (
+        <Facts
+          items={[
+            ['Route', assignment.routeName],
+            ['Stop', assignment.stopName],
+            ['Pickup', assignment.pickupTime],
+            ['Drop-off', assignment.dropTime],
+            ['Bus', assignment.vehicleRegistration],
+            ['Driver', assignment.driverName],
+          ]}
+        />
+      ) : (
+        <Typography variant="body2" color="text.secondary">
+          {note}
+        </Typography>
+      )}
+    </Stack>
+  );
 }
 
 export default function ParentPortalPage() {
@@ -120,19 +156,25 @@ export default function ParentPortalPage() {
       ) : null}
       {children.map((child) => (
         <StudentPortalSection key={child.linkId} title={child.student.name}>
-          <Stack direction="row" spacing={1.5} alignItems="center">
-            <SchoolOutlined color="primary" />
-            <Stack>
-              <Typography>{child.student.studentCode}</Typography>
-              <Typography variant="body2" color="text.secondary">
-                {[child.student.studentClass, child.student.section].filter(Boolean).join(' · ') ||
-                  child.student.className ||
-                  `${t.unit} not set`}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {formatChildTransport(transportByStudent[child.student.id])}
-              </Typography>
+          <Stack spacing={2}>
+            <Stack direction="row" spacing={1.5} alignItems="flex-start">
+              <SchoolOutlined color="primary" sx={{ mt: 0.5 }} />
+              <Box sx={{ flex: 1 }}>
+                <Facts
+                  items={[
+                    ['Student code', child.student.studentCode],
+                    [
+                      t.unit,
+                      [child.student.studentClass, child.student.section].filter(Boolean).join(' · ') ||
+                        child.student.className ||
+                        'Not set',
+                    ],
+                  ]}
+                />
+              </Box>
             </Stack>
+            <Divider />
+            <TransportDetails assignment={transportByStudent[child.student.id]} />
           </Stack>
         </StudentPortalSection>
       ))}

@@ -5,6 +5,8 @@ import { resetSubmitting } from '@/lib/forms/submit-state';
 import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
+import { validateOptionalDate } from '@/lib/forms/validators';
 import EventAvailableOutlined from '@mui/icons-material/EventAvailableOutlined';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
@@ -42,7 +44,11 @@ export default function StaffNewLeavePage() {
 
   const selectedType = leaveTypes.find((type) => type.id === leaveTypeId);
 
+  const invalidDate = validateOptionalDate(startDate) ?? validateOptionalDate(endDate);
   const dateRangeError = useMemo(() => {
+    if (validateOptionalDate(startDate) || validateOptionalDate(endDate)) {
+      return null;
+    }
     if (!startDate || !endDate) {
       return null;
     }
@@ -52,7 +58,7 @@ export default function StaffNewLeavePage() {
     return null;
   }, [endDate, startDate]);
 
-  const canSubmit =
+  const canSubmit = !invalidDate &&
     Boolean(leaveTypeId && startDate && endDate && !dateRangeError) &&
     (!selectedType?.requiresReason || reason.trim().length > 0);
 
@@ -119,7 +125,7 @@ export default function StaffNewLeavePage() {
               </MenuItem>
             ))}
           </TextField>
-          <TextField
+          <DateField
             label="Start date"
             type="date"
             value={startDate}
@@ -129,7 +135,7 @@ export default function StaffNewLeavePage() {
             fullWidth
             error={Boolean(dateRangeError)}
           />
-          <TextField
+          <DateField
             label="End date"
             type="date"
             value={endDate}

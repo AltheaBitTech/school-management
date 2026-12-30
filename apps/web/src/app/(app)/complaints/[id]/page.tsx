@@ -2,11 +2,11 @@
 
 import BuildOutlined from '@mui/icons-material/BuildOutlined';
 import Alert from '@mui/material/Alert';
+import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Divider from '@mui/material/Divider';
-import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -25,16 +25,18 @@ import {
   addComplaintComment,
   assignComplaint,
   changeComplaintStatus,
+  describeComplaintAssignee,
   formatComplaintCategory,
   formatComplaintPriority,
   formatComplaintStatus,
   getComplaint,
   getNextComplaintStatus,
   getStaffDisplayName,
+  listComplaintAssignees,
   type Complaint,
+  type ComplaintAssignee,
   type ComplaintStatus,
 } from '@/lib/complaints/complaints-client';
-import { listStaff, type StaffMember } from '@/lib/staff/staff-client';
 
 function formatHistoryLine(entry: NonNullable<Complaint['history']>[number]): string {
   if (entry.oldStatus && entry.newStatus) {
@@ -57,7 +59,8 @@ export default function ComplaintDetailPage() {
   const complaintId = params.id;
 
   const [complaint, setComplaint] = useState<Complaint | null>(null);
-  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [staff, setStaff] = useState<ComplaintAssignee[]>([]);
+  const [assigneesFailed, setAssigneesFailed] = useState(false);
   const [assigneeId, setAssigneeId] = useState('');
   const [comment, setComment] = useState('');
   const [completionNote, setCompletionNote] = useState('');
@@ -92,18 +95,15 @@ export default function ComplaintDetailPage() {
 
         if (canAssignComplaint) {
           try {
-            const staffResponse = await listStaff({
-              page: 1,
-              pageSize: 100,
-              sortBy: 'firstName',
-              sortOrder: 'asc',
-            });
+            const assignees = await listComplaintAssignees();
             if (!cancelled) {
-              setStaff(staffResponse.data.filter((member) => member.employmentStatus !== 'OFFBOARDED'));
+              setStaff(assignees);
+              setAssigneesFailed(false);
             }
           } catch {
             if (!cancelled) {
               setStaff([]);
+              setAssigneesFailed(true);
             }
           }
         }
@@ -208,6 +208,7 @@ export default function ComplaintDetailPage() {
   }
 
   const nextStatus = getNextComplaintStatus(complaint.status);
+  const selectedAssignee = staff.find((member) => member.id === assigneeId) ?? null;
   const canAssign =
     canAssignComplaint && (complaint.status === 'OPEN' || complaint.status === 'ASSIGNED');
   const canComment = canUpdateComplaint && complaint.status !== 'CLOSED';
@@ -297,21 +298,56 @@ export default function ComplaintDetailPage() {
         <Paper sx={{ p: 3 }}>
           <Stack spacing={2}>
             <Typography variant="h6">Assignment</Typography>
-            <TextField
-              select
-              label="Assign to staff"
-              value={assigneeId}
-              onChange={(event) => setAssigneeId(event.target.value)}
-              sx={{ maxWidth: 360 }}
-            >
-              {staff.map((member) => (
-                <MenuItem key={member.id} value={member.id}>
-                  {member.displayName || `${member.firstName} ${member.lastName}`}
-                </MenuItem>
-              ))}
-            </TextField>
+            {assigneesFailed ? (
+              <Alert severity="error">The list of staff could not be loaded. Refresh the page to try again.</Alert>
+            ) : staff.length === 0 ? (
+              <Alert severity="info">
+                No staff can handle complaints yet. Give a staff member a login with a role that can update
+                complaints, such as Maintenance Staff.
+              </Alert>
+            ) : null}
+            <Autocomplete<ComplaintAssignee>
+              options={staff}
+              value={selectedAssignee}
+              onChange={(_, value) => setAssigneeId(value?.id ?? '')}
+              isOptionEqualToValue={(option, value) => option.id === value.id}
+              getOptionLabel={(option) => getStaffDisplayName(option)}
+              filterOptions={(options, state) => {
+                const term = state.inputValue.trim().toLowerCase();
+                return options.filter((option) =>
+                  `${getStaffDisplayName(option)} ${option.employeeCode} ${describeComplaintAssignee(option)}`
+                    .toLowerCase()
+                    .includes(term),
+                );
+              }}
+              groupBy={(option) => (option.isSupervisor ? 'Supervisors' : 'Maintenance and support')}
+              noOptionsText="No matching staff"
+              renderOption={({ key, ...props }, option) => (
+                <Box component="li" key={key} {...props}>
+                  <Box>
+                    <Typography variant="body2">{getStaffDisplayName(option)}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {describeComplaintAssignee(option)}
+                    </Typography>
+                  </Box>
+                </Box>
+              )}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Assign to staff"
+                  placeholder="Search by name, role or department"
+                  helperText={
+                    selectedAssignee
+                      ? describeComplaintAssignee(selectedAssignee)
+                      : 'Only staff who can sign in and update complaints are listed.'
+                  }
+                />
+              )}
+              sx={{ maxWidth: 480 }}
+            />
             <Box>
-              <Button variant="contained" disabled={isActing || !assigneeId} onClick={() => void handleAssign()}>
+              <Button variant="contained" disabled={isActing || !selectedAssignee} onClick={() => void handleAssign()}>
                 {complaint.status === 'ASSIGNED' ? 'Reassign' : 'Assign'}
               </Button>
             </Box>

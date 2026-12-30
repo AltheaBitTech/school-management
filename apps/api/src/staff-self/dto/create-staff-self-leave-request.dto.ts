@@ -1,6 +1,7 @@
+import { IsSupportedDate } from '../../common/decorators/is-supported-date.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { HalfDayPart } from '@prisma/client';
-import { IsDateString, IsEnum, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsEnum, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CreateStaffSelfLeaveRequestDto {
   @ApiProperty({ format: 'uuid' })
@@ -8,11 +9,11 @@ export class CreateStaffSelfLeaveRequestDto {
   leaveTypeId!: string;
 
   @ApiProperty({ example: '2026-09-15' })
-  @IsDateString()
+  @IsSupportedDate()
   startDate!: string;
 
   @ApiProperty({ example: '2026-09-17' })
-  @IsDateString()
+  @IsSupportedDate()
   endDate!: string;
 
   @ApiPropertyOptional({ enum: HalfDayPart })

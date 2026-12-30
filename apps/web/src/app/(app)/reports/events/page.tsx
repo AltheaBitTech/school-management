@@ -13,6 +13,7 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import Typography from '@mui/material/Typography';
 import type { ChangeEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
@@ -121,8 +122,8 @@ export default function EventReportPage() {
       />
 
       <ReportFilterPanel>
-        <TextField label="From" type="date" value={fromDate} onChange={updateFilter(setFromDate)} InputLabelProps={{ shrink: true }} />
-        <TextField label="To" type="date" value={toDate} onChange={updateFilter(setToDate)} InputLabelProps={{ shrink: true }} />
+        <DateField label="From" type="date" value={fromDate} onChange={updateFilter(setFromDate)} InputLabelProps={{ shrink: true }} />
+        <DateField label="To" type="date" value={toDate} onChange={updateFilter(setToDate)} InputLabelProps={{ shrink: true }} />
         <TextField select label="Type" value={type} onChange={updateFilter((value) => setType(value as EventType | ''))} sx={{ minWidth: 170 }}>
           <MenuItem value="">All types</MenuItem>
           {EVENT_TYPES.map((item) => <MenuItem key={item} value={item}>{formatEventType(item)}</MenuItem>)}

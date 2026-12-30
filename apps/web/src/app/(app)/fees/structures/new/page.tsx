@@ -5,6 +5,7 @@ import { resetSubmitting } from '@/lib/forms/submit-state';
 
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import RequestQuoteOutlined from '@mui/icons-material/RequestQuoteOutlined';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -115,7 +116,7 @@ export default function NewFeeStructurePage() {
         </FormSection>
 
         <FormSection title="Period & installments" maxWidth="100%">
-          <TextField
+          <DateField
             label="Period start"
             type="date"
             value={periodStart}
@@ -124,7 +125,7 @@ export default function NewFeeStructurePage() {
             required
             fullWidth
           />
-          <TextField
+          <DateField
             label="Period end"
             type="date"
             value={periodEnd}
@@ -146,7 +147,7 @@ export default function NewFeeStructurePage() {
             placeholder="Term 1, Annual, etc."
             fullWidth
           />
-          <TextField
+          <DateField
             label="Installment due date"
             type="date"
             value={installmentDueDate}

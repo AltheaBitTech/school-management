@@ -4,6 +4,7 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
+import { hasSupportedYear, UNSUPPORTED_DATE_MESSAGE } from '../../common/decorators/is-supported-date.decorator';
 import { ASSET_DATE_PATTERN } from '../constants/asset.constants';
 
 @ValidatorConstraint({ name: 'isAssetDate', async: false })
@@ -21,6 +22,7 @@ class IsAssetDateConstraint implements ValidatorConstraintInterface {
     const parsed = new Date(Date.UTC(year, month - 1, day));
 
     return (
+      hasSupportedYear(value) &&
       parsed.getUTCFullYear() === year &&
       parsed.getUTCMonth() === month - 1 &&
       parsed.getUTCDate() === day
@@ -28,7 +30,7 @@ class IsAssetDateConstraint implements ValidatorConstraintInterface {
   }
 
   defaultMessage(): string {
-    return 'Date must use YYYY-MM-DD format';
+    return UNSUPPORTED_DATE_MESSAGE;
   }
 }
 

@@ -15,15 +15,16 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
 import { ResponsiveTable } from '@/components/ui/AppTable';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { ApiError } from '@/lib/api/client';
 import { useCan } from '@/lib/auth/use-can';
-import { getStaffDisplayName, listStaff, type StaffMember } from '@/lib/staff/staff-client';
-import { getStudentDisplayName, listStudents, type Student } from '@/lib/students/students-client';
+import { listStaff, type StaffMember } from '@/lib/staff/staff-client';
+import { listStudents, type Student } from '@/lib/students/students-client';
+import { ParticipantPicker, staffOption, studentOption, type ParticipantOption } from './ParticipantPicker';
 import { listClasses, type SchoolClass } from '@/lib/classes/classes-client';
 import {
   addEventParticipant,
@@ -53,7 +54,20 @@ export default function EventDetailPage() {
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [participantType, setParticipantType] = useState<EventParticipantType>('STAFF');
-  const [participantId, setParticipantId] = useState('');
+  const [participant, setParticipant] = useState<ParticipantOption | null>(null);
+  const participantOptions = useMemo(
+    () => (participantType === 'STAFF' ? staff.map(staffOption) : students.map(studentOption)),
+    [participantType, staff, students],
+  );
+  const excludedIds = useMemo(
+    () =>
+      new Set(
+        (event?.participants ?? [])
+          .filter((item) => item.participantType === participantType)
+          .map((item) => item.participantId),
+      ),
+    [event, participantType],
+  );
   const [classes, setClasses] = useState<SchoolClass[]>([]);
   const [bulkSectionId, setBulkSectionId] = useState('');
   const [bulkClassId, setBulkClassId] = useState('');
@@ -112,9 +126,9 @@ export default function EventDetailPage() {
   }
 
   async function addParticipant(): Promise<void> {
-    if (!event || !participantId) return;
+    if (!event || !participant) return;
     setIsActing(true); setErrorMessage(null); setSuccessMessage(null);
-    try { await addEventParticipant(event.id, { participantType, participantId }); setEvent(await getEvent(event.id)); setParticipantId(''); setSuccessMessage('Participant added.'); }
+    try { await addEventParticipant(event.id, { participantType, participantId: participant.id }); setEvent(await getEvent(event.id)); setParticipant(null); setSuccessMessage('Participant added.'); }
     catch (error) { setErrorMessage(error instanceof Error ? error.message : 'Failed to add participant'); }
     finally { setIsActing(false); }
   }
@@ -227,7 +241,6 @@ export default function EventDetailPage() {
   if (!event) return <Alert severity="error">{errorMessage ?? 'Event could not be loaded.'}</Alert>;
 
   const editable = event.status === 'DRAFT' || event.status === 'SCHEDULED';
-  const participantOptions = participantType === 'STAFF' ? staff : students;
   const staffCount = event.participants.filter((participant) => participant.participantType === 'STAFF').length;
   const studentCount = event.participants.filter((participant) => participant.participantType === 'STUDENT').length;
 
@@ -259,7 +272,7 @@ export default function EventDetailPage() {
         <Typography variant="body2" color="text.secondary">
           {studentCount} students, {staffCount} staff
         </Typography>
-        {canManageParticipants && editable && <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}><TextField select label="Type" value={participantType} onChange={(input) => { setParticipantType(input.target.value as EventParticipantType); setParticipantId(''); }} sx={{ minWidth: 140 }}><MenuItem value="STAFF">Staff</MenuItem><MenuItem value="STUDENT">Student</MenuItem></TextField><TextField select label="Participant" value={participantId} onChange={(input) => setParticipantId(input.target.value)} sx={{ minWidth: 260 }}><MenuItem value="">Select participant</MenuItem>{participantOptions.map((item) => <MenuItem key={item.id} value={item.id}>{participantType === 'STAFF' ? getStaffDisplayName(item as StaffMember) : getStudentDisplayName(item as Student)}</MenuItem>)}</TextField><Button variant="outlined" disabled={!participantId || isActing} onClick={() => void addParticipant()}>Add</Button></Stack>}
+        {canManageParticipants && editable && <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}><TextField select label="Type" value={participantType} onChange={(input) => { setParticipantType(input.target.value as EventParticipantType); setParticipant(null); }} sx={{ minWidth: 140 }}><MenuItem value="STAFF">Staff</MenuItem><MenuItem value="STUDENT">Student</MenuItem></TextField><ParticipantPicker key={participantType} type={participantType} initialOptions={participantOptions} excludedIds={excludedIds} value={participant} onChange={setParticipant} /><Button variant="outlined" disabled={!participant || isActing} onClick={() => void addParticipant()}>Add</Button></Stack>}
         {canManageParticipants && editable && classes.length > 0 ? (
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 1.5 }}>
             <TextField

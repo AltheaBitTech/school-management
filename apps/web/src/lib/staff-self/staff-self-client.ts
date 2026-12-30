@@ -56,6 +56,7 @@ export interface StaffSelfAttendanceRecord {
 export interface StaffSelfLeaveBalance {
   id: string;
   leaveTypeId: string;
+  leaveTypeName?: string;
   periodStart: string;
   periodEnd: string;
   availableAmount: number;

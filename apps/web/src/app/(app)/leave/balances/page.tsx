@@ -15,6 +15,7 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
@@ -374,7 +375,7 @@ export default function LeaveBalancesPage() {
             ) : null}
 
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <TextField
+              <DateField
                 type="date"
                 label="Period start *"
                 value={periodStart}
@@ -385,7 +386,7 @@ export default function LeaveBalancesPage() {
                 slotProps={{ inputLabel: { shrink: true } }}
                 fullWidth
               />
-              <TextField
+              <DateField
                 type="date"
                 label="Period end *"
                 value={periodEnd}

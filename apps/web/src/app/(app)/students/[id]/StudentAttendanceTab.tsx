@@ -11,13 +11,13 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
+import { DateField } from '@/components/ui/DateField';
 import Typography from '@mui/material/Typography';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { AppTable } from '@/components/ui/AppTable';
 import { ApiError } from '@/lib/api/client';
+import { localDateToday } from '@/lib/forms/validators';
 import {
   formatStudentAttendanceStatus,
   getStudentAttendanceHistory,
@@ -31,6 +31,19 @@ const STATUS_COLORS: Record<StudentAttendanceStatus, 'success' | 'error' | 'warn
   HALF_DAY: 'warning',
   ON_LEAVE: 'info',
 };
+
+function quickRanges(today: string): Array<{ label: string; from: string }> {
+  const daysBack = (days: number) => {
+    const date = new Date(`${today}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - (days - 1));
+    return date.toISOString().slice(0, 10);
+  };
+  return [
+    { label: 'Last 30 days', from: daysBack(30) },
+    { label: 'Last 90 days', from: daysBack(90) },
+    { label: 'This year', from: `${today.slice(0, 4)}-01-01` },
+  ];
+}
 
 interface StudentAttendanceTabProps {
   studentId: string;
@@ -83,6 +96,7 @@ export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
     };
   }, [studentId, from, to]);
 
+  const today = localDateToday();
   const summary = history?.summary;
   const rangeInvalid = Boolean(from && to && from > to);
   // Every calendar day in the range, newest first, so unmarked days are visible too.
@@ -107,7 +121,7 @@ export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} justifyContent="space-between">
             <Typography variant="h6">Attendance</Typography>
             <Stack direction="row" spacing={1.5}>
-              <TextField
+              <DateField
                 label="From"
                 type="date"
                 size="small"
@@ -115,7 +129,7 @@ export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
                 onChange={(event) => setFrom(event.target.value)}
                 InputLabelProps={{ shrink: true }}
               />
-              <TextField
+              <DateField
                 label="To"
                 type="date"
                 size="small"
@@ -126,6 +140,26 @@ export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
                 helperText={rangeInvalid ? 'To date cannot be earlier than From date.' : undefined}
               />
             </Stack>
+          </Stack>
+
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap role="group" aria-label="Quick date ranges">
+            {quickRanges(today).map((range) => {
+              const selected = from === range.from && to === today;
+              return (
+                <Button
+                  key={range.label}
+                  size="small"
+                  variant={selected ? 'contained' : 'outlined'}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setFrom(range.from);
+                    setTo(today);
+                  }}
+                >
+                  {range.label}
+                </Button>
+              );
+            })}
           </Stack>
 
           {rangeInvalid ? <Alert severity="warning">To date cannot be earlier than From date.</Alert> : null}
@@ -190,15 +224,6 @@ export function StudentAttendanceTab({ studentId }: StudentAttendanceTabProps) {
             </AppTable>
           ) : null}
 
-          <Stack direction="row">
-            <Button
-              component={Link}
-              href={`/students/${studentId}?tab=attendance&from=${encodeURIComponent(from || history?.from || '')}&to=${encodeURIComponent(to || history?.to || '')}`}
-              variant="outlined"
-            >
-              Open student attendance
-            </Button>
-          </Stack>
         </Stack>
       </CardContent>
     </Card>

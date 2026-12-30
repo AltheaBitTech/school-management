@@ -42,7 +42,7 @@ export class GenerateDocumentDto {
 
   @ApiPropertyOptional({ description: 'Salary month in YYYY-MM format' })
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}$/)
+  @Matches(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/, { message: 'Choose a valid salary month, such as 2026-11.' })
   salaryMonth?: string;
 
   @ApiPropertyOptional({ description: 'Reason for relieving on experience letter' })

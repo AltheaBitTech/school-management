@@ -170,6 +170,52 @@ type AssetDetail = AssetWithRelations & {
 export class AssetsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Names and IDs for asset filters and assignment pickers, so roles such as Accountant
+   * do not need full staff, student or department access. Read-only viewers only get
+   * people who already hold an asset.
+   */
+  async listAssignmentOptions(organizationId: string, permissions: string[]) {
+    const canAssign = ['asset.create', 'asset.assign', 'asset.transfer'].some((code) =>
+      permissions.includes(code),
+    );
+    const holderOnly = canAssign ? {} : { assignedAssets: { some: { organizationId } } };
+    const nameSelect = { id: true, firstName: true, lastName: true, displayName: true } as const;
+    const byName = [{ firstName: 'asc' as const }, { lastName: 'asc' as const }];
+
+    const [departments, staff, students] = await Promise.all([
+      this.prisma.department.findMany({
+        where: { organizationId, status: DepartmentStatus.ACTIVE },
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.staff.findMany({
+        where: {
+          organizationId,
+          employmentStatus: EmploymentStatus.ACTIVE,
+          ...holderOnly,
+          // Parent accounts are stored as staff records.
+          NOT: {
+            user: {
+              userRoles: {
+                some: { role: { organizationId, code: 'PARENT' } },
+                none: { role: { organizationId, code: { not: 'PARENT' } } },
+              },
+            },
+          },
+        },
+        select: nameSelect,
+        orderBy: byName,
+      }),
+      this.prisma.student.findMany({
+        where: { organizationId, status: StudentStatus.ACTIVE, ...holderOnly },
+        select: { ...nameSelect, studentCode: true },
+        orderBy: byName,
+      }),
+    ]);
+    return { departments, staff, students };
+  }
+
   async listCategories(organizationId: string) {
     await ensureDefaultAssetCategories(this.prisma, organizationId);
 
