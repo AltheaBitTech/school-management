@@ -11,7 +11,7 @@ import { useAppSnackbar } from '@/components/providers/AppSnackbarProvider';
 import { FormPageFooter, FormSection } from '@/components/ui/FormSection';
 import { FormPageShell } from '@/components/ui/FormPageShell';
 import { ApiError } from '@/lib/api/client';
-import { validateEmail, validateOptionalIndianMobile, validateRequiredMaxLength } from '@/lib/forms/validators';
+import { validateEmail, validateEmployeeCode, validateOptionalIndianMobile, validateRequiredMaxLength } from '@/lib/forms/validators';
 import { resetSubmitting } from '@/lib/forms/submit-state';
 import { listOrganizationRoles } from '@/lib/rbac/roles-client';
 import { createStaff, provisionStaffLogin, suggestNextEmployeeCode } from '@/lib/staff/staff-client';
@@ -42,8 +42,9 @@ function NewParentForm() {
     event.preventDefault();
     setErrorMessage(null);
     const problem =
-      validateRequiredMaxLength(firstName, 'First name', 100) ??
-      validateRequiredMaxLength(lastName, 'Last name', 100) ??
+      validateEmployeeCode(parentCode) ??
+      validateRequiredMaxLength(firstName, 'First name', 80) ??
+      validateRequiredMaxLength(lastName, 'Last name', 80) ??
       validateEmail(email) ??
       validateOptionalIndianMobile(mobile);
     if (problem) {

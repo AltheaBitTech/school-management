@@ -16,7 +16,9 @@ import { FormPageShell } from '@/components/ui/FormPageShell';
 import { ApiError } from '@/lib/api/client';
 import {
   validateEmail,
+  validateEmployeeCode,
   validateOptionalIndianMobile,
+  validateOptionalMaxLength,
   validateRequiredMaxLength,
 } from '@/lib/forms/validators';
 import { listDepartments, type Department } from '@/lib/departments/departments-client';
@@ -77,15 +79,18 @@ export default function CreateStaffPage() {
     event.preventDefault();
     setErrorMessage(null);
     setIsForbidden(false);
-    const firstNameProblem = validateRequiredMaxLength(firstName, 'First name', 100);
-    const lastNameProblem = validateRequiredMaxLength(lastName, 'Last name', 100);
+    const employeeCodeProblem = validateEmployeeCode(employeeCode);
+    const firstNameProblem = validateRequiredMaxLength(firstName, 'First name', 80);
+    const lastNameProblem = validateRequiredMaxLength(lastName, 'Last name', 80);
     const emailProblem = validateEmail(email);
     const mobileProblem = validateOptionalIndianMobile(mobile);
+    const designationProblem = validateOptionalMaxLength(designation, 'Job title', 120);
     setFirstNameError(firstNameProblem ?? null);
     setLastNameError(lastNameProblem ?? null);
     setEmailError(emailProblem ?? null);
     setMobileError(mobileProblem ?? null);
-    if (firstNameProblem || lastNameProblem || emailProblem || mobileProblem) {
+    if (employeeCodeProblem || firstNameProblem || lastNameProblem || emailProblem || mobileProblem || designationProblem) {
+      setErrorMessage(employeeCodeProblem ?? designationProblem ?? null);
       return;
     }
     setIsSubmitting(true);

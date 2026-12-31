@@ -20,6 +20,9 @@ export class MeOrganizationDto {
 
   @ApiProperty({ type: TerminologyDto })
   terminology!: TerminologyDto;
+
+  @ApiProperty({ example: 'Asia/Kolkata' })
+  timezone!: string;
 }
 
 export class MeStaffDto {

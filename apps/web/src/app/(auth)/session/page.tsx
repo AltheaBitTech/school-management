@@ -16,6 +16,7 @@ import {
   login,
 } from '@/lib/auth/auth-client';
 import { callRbacTest, getCurrentOrganization } from '@/lib/organizations/organizations-client';
+import { PasswordField } from '@/components/ui/PasswordField';
 
 export default function SessionPage() {
   const [email, setEmail] = useState('');
@@ -78,9 +79,8 @@ export default function SessionPage() {
                 required
                 fullWidth
               />
-              <TextField
+              <PasswordField
                 label="Password"
-                type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required

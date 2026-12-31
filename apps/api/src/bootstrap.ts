@@ -69,19 +69,21 @@ export async function createApp(): Promise<INestApplication> {
     .addBearerAuth()
     .build();
 
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  // Swagger UI's bundled JS/CSS are served straight off disk at request time rather than
-  // required, so Vercel's serverless function bundler never traces/includes them. Loading them
-  // from a CDN (pinned to the installed swagger-ui-dist version) sidesteps that entirely.
-  const swaggerUiVersion = '5.32.13';
-  const swaggerCustomOptions: SwaggerCustomOptions = {
-    customCssUrl: `https://cdn.jsdelivr.net/npm/swagger-ui-dist@${swaggerUiVersion}/swagger-ui.css`,
-    customJs: [
-      `https://cdn.jsdelivr.net/npm/swagger-ui-dist@${swaggerUiVersion}/swagger-ui-bundle.js`,
-      `https://cdn.jsdelivr.net/npm/swagger-ui-dist@${swaggerUiVersion}/swagger-ui-standalone-preset.js`,
-    ],
-  };
-  SwaggerModule.setup('docs', app, document, swaggerCustomOptions);
+  if (!appConfig.isProduction) {
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    // Swagger UI's bundled JS/CSS are served straight off disk at request time rather than
+    // required, so Vercel's serverless function bundler never traces/includes them. Loading them
+    // from a CDN (pinned to the installed swagger-ui-dist version) sidesteps that entirely.
+    const swaggerUiVersion = '5.32.13';
+    const swaggerCustomOptions: SwaggerCustomOptions = {
+      customCssUrl: `https://cdn.jsdelivr.net/npm/swagger-ui-dist@${swaggerUiVersion}/swagger-ui.css`,
+      customJs: [
+        `https://cdn.jsdelivr.net/npm/swagger-ui-dist@${swaggerUiVersion}/swagger-ui-bundle.js`,
+        `https://cdn.jsdelivr.net/npm/swagger-ui-dist@${swaggerUiVersion}/swagger-ui-standalone-preset.js`,
+      ],
+    };
+    SwaggerModule.setup('docs', app, document, swaggerCustomOptions);
+  }
 
   return app;
 }

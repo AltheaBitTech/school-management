@@ -42,6 +42,7 @@ import { PasswordResetService } from './services/password-reset.service';
 import { RefreshSessionMetadata } from './services/refresh-session.service';
 import { TokenService } from './services/token.service';
 import { AuthenticatedUser } from './types/authenticated-user.types';
+import { isCorsOriginAllowed } from '../config/cors.util';
 import { clearRefreshTokenCookie, setRefreshTokenCookie } from './utils/cookie.util';
 
 @ApiTags('auth')
@@ -147,6 +148,7 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AuthResponseDto> {
+    this.assertAllowedBrowserOrigin(request);
     const refreshToken = this.readRefreshToken(request);
     const result = await this.authService.refresh(refreshToken, this.extractMetadata(request));
 
@@ -177,6 +179,7 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
+    this.assertAllowedBrowserOrigin(request);
     const refreshToken = this.readRefreshToken(request);
     await this.authService.logout(refreshToken);
     clearRefreshTokenCookie(response, this.isProduction());
@@ -298,5 +301,20 @@ export class AuthController {
 
   private isProduction(): boolean {
     return this.configService.get<AppConfig>(CONFIGURATION_KEY)?.isProduction ?? false;
+  }
+
+  /** Cookie-authenticated refresh/logout must come from an allowed browser origin. */
+  private assertAllowedBrowserOrigin(request: Request): void {
+    const origin = request.headers.origin;
+    if (!origin) {
+      return;
+    }
+    const corsOrigin = this.configService.get<AppConfig>(CONFIGURATION_KEY)?.corsOrigin ?? '';
+    if (!isCorsOriginAllowed(origin, corsOrigin)) {
+      throw new UnauthorizedException({
+        code: AUTH_ERROR_CODES.INVALID_REFRESH_TOKEN,
+        message: 'Invalid refresh token',
+      });
+    }
   }
 }

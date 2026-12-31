@@ -19,6 +19,7 @@ export interface AuthUser {
     status: string;
     institutionType?: InstitutionType;
     terminology?: Terminology;
+    timezone?: string;
   };
   staff?: {
     firstName: string;

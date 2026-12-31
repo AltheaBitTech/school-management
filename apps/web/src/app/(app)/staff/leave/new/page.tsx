@@ -6,7 +6,7 @@ import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import { DateField } from '@/components/ui/DateField';
-import { validateOptionalDate } from '@/lib/forms/validators';
+import { validateOptionalDate, validateOptionalMaxLength } from '@/lib/forms/validators';
 import EventAvailableOutlined from '@mui/icons-material/EventAvailableOutlined';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
@@ -65,6 +65,11 @@ export default function StaffNewLeavePage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!canSubmit) {
+      return;
+    }
+    const reasonProblem = validateOptionalMaxLength(reason, 'Reason', 500);
+    if (reasonProblem) {
+      setErrorMessage(reasonProblem);
       return;
     }
     setErrorMessage(null);
@@ -154,6 +159,8 @@ export default function StaffNewLeavePage() {
             multiline
             minRows={3}
             fullWidth
+            helperText="500 characters or fewer"
+            slotProps={{ htmlInput: { maxLength: 500 } }}
           />
         </FormSection>
       </FormPageShell>

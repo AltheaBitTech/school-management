@@ -48,6 +48,11 @@ import {
 import { isPlatformOrganization } from '@/lib/navigation/platform';
 import { formatCurrency } from '@/lib/fees/fees-client';
 import { formatEventDateTime } from '@/lib/events/events-client';
+import {
+  formatNotificationCreatedAt,
+  listNotifications,
+  type Notification,
+} from '@/lib/notifications/notifications-client';
 
 interface SummaryCardProps {
   label: string;
@@ -364,6 +369,7 @@ export default function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [unreadNotifications, setUnreadNotifications] = useState<Notification[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -394,6 +400,20 @@ export default function HomePage() {
         const response = await getDashboardSummary();
         if (!cancelled) {
           setSummary(response);
+        }
+        if ((response.metrics.unreadNotifications ?? 0) > 0) {
+          try {
+            const notifications = await listNotifications({ page: 1, pageSize: 10 });
+            if (!cancelled) {
+              setUnreadNotifications(notifications.data.filter((item) => !item.readAt));
+            }
+          } catch {
+            if (!cancelled) {
+              setUnreadNotifications([]);
+            }
+          }
+        } else if (!cancelled) {
+          setUnreadNotifications([]);
         }
       } catch (error) {
         if (!cancelled) {
@@ -546,7 +566,7 @@ export default function HomePage() {
   }
   if (metrics.visitorsToday !== null) {
     priorityMetrics.push({
-      label: 'Visitors today',
+      label: 'Checked in today',
       value: String(metrics.visitorsToday.checkedInToday),
       href: '/visitors',
       icon: BadgeOutlined,
@@ -583,7 +603,7 @@ export default function HomePage() {
       : null,
     metrics.visitorsToday !== null
       ? {
-          label: 'Visitors today',
+          label: 'Checked in today',
           value: metrics.visitorsToday.checkedInToday,
           href: '/visitors',
           detail: `${metrics.visitorsToday.activeOnCampus} currently on campus`,
@@ -718,10 +738,26 @@ export default function HomePage() {
           isEmpty={metrics.unreadNotifications === 0}
           emptyMessage="No unread notifications."
         >
-          <Typography>
-            {metrics.unreadNotifications} unread notification
-            {metrics.unreadNotifications === 1 ? '' : 's'}
-          </Typography>
+          <Stack spacing={1.25}>
+            <Typography>
+              {metrics.unreadNotifications} unread notification
+              {metrics.unreadNotifications === 1 ? '' : 's'}
+            </Typography>
+            {unreadNotifications.map((notification) => (
+              <Box key={notification.id}>
+                <Typography sx={{ fontWeight: 600 }}>{notification.title}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {notification.body}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {formatNotificationCreatedAt(
+                    notification.createdAt,
+                    summary.organization.timezone,
+                  )}
+                </Typography>
+              </Box>
+            ))}
+          </Stack>
         </SectionPaper>
       ) : null}
     </Stack>

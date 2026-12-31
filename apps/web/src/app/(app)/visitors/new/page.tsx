@@ -76,6 +76,26 @@ export default function NewVisitorPage() {
       setErrorMessage(INDIA_MOBILE_HELPER_TEXT);
       return;
     }
+    if (name.trim().length > 200) {
+      setErrorMessage('Visitor name must be 200 characters or fewer');
+      return;
+    }
+    if (purpose.trim().length > 500) {
+      setErrorMessage('Purpose must be 500 characters or fewer');
+      return;
+    }
+    if (organizationName.trim().length > 200) {
+      setErrorMessage('Organization must be 200 characters or fewer');
+      return;
+    }
+    if (vehicleNumber.trim().length > 30) {
+      setErrorMessage('Vehicle number must be 30 characters or fewer');
+      return;
+    }
+    if (remarks.trim().length > 1000) {
+      setErrorMessage('Remarks must be 1000 characters or fewer');
+      return;
+    }
     setErrorMessage(null);
     setIsSubmitting(true);
 
@@ -129,6 +149,7 @@ export default function NewVisitorPage() {
             onChange={(event) => setName(event.target.value)}
             required
             fullWidth
+            slotProps={{ htmlInput: { maxLength: 200 } }}
           />
           <TextField
             label="Mobile"
@@ -171,12 +192,14 @@ export default function NewVisitorPage() {
             value={organizationName}
             onChange={(event) => setOrganizationName(event.target.value)}
             fullWidth
+            slotProps={{ htmlInput: { maxLength: 200 } }}
           />
           <TextField
             label="Vehicle number"
             value={vehicleNumber}
             onChange={(event) => setVehicleNumber(event.target.value)}
             fullWidth
+            slotProps={{ htmlInput: { maxLength: 30 } }}
           />
           <VisitorPhotoCapture
             photoFileId={photoFileId}
@@ -192,6 +215,7 @@ export default function NewVisitorPage() {
             onChange={(event) => setPurpose(event.target.value)}
             required
             fullWidth
+            slotProps={{ htmlInput: { maxLength: 500 } }}
           />
           <TextField
             select
@@ -214,6 +238,7 @@ export default function NewVisitorPage() {
             multiline
             minRows={2}
             fullWidth
+            slotProps={{ htmlInput: { maxLength: 1000 } }}
           />
         </FormSection>
 

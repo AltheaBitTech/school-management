@@ -38,6 +38,7 @@ function NotificationsBellIcon(): React.ReactNode {
 export function NotificationMenu(): React.ReactElement | null {
   const session = useOptionalAuthSession();
   const isAuthenticated = session ? session.isAuthenticated : Boolean(getAccessToken());
+  const timeZone = session?.user?.organization?.timezone ?? 'UTC';
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -264,7 +265,7 @@ export function NotificationMenu(): React.ReactElement | null {
                             color="text.secondary"
                             sx={{ display: 'block', mt: 0.5 }}
                           >
-                            {formatNotificationCreatedAt(notification.createdAt)}
+                            {formatNotificationCreatedAt(notification.createdAt, timeZone)}
                           </Typography>
                         </>
                       }

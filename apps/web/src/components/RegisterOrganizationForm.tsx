@@ -16,6 +16,7 @@ import {
   normalizeOrganizationCodeInput,
 } from '@/lib/organizations/organization-code';
 import { validatePassword } from '@/lib/forms/validators';
+import { PasswordField } from '@/components/ui/PasswordField';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 
 interface FormData {
@@ -213,15 +214,7 @@ export function RegisterOrganizationForm({ onSuccess }: RegisterOrganizationForm
     } catch (error: unknown) {
       resetSubmitting(setIsSubmitting);
       if (error instanceof ApiError) {
-        if (
-          error.code === 'EMAIL_ALREADY_REGISTERED' ||
-          error.code === 'REGISTRATION_ALREADY_PENDING'
-        ) {
-          setErrors(prev => ({
-            ...prev,
-            contactEmail: error.message,
-          }));
-        } else if (error.code === 'ORGANIZATION_CODE_UNAVAILABLE') {
+        if (error.code === 'ORGANIZATION_CODE_UNAVAILABLE') {
           setErrors(prev => ({
             ...prev,
             organizationCode: error.message,
@@ -340,10 +333,9 @@ export function RegisterOrganizationForm({ onSuccess }: RegisterOrganizationForm
 
       <SectionLabel icon={LockOutlined}>Administrator sign-in</SectionLabel>
 
-      <TextField
+      <PasswordField
         fullWidth
         name="password"
-        type="password"
         label="Password"
         value={formData.password}
         onChange={handleChange}
@@ -353,10 +345,9 @@ export function RegisterOrganizationForm({ onSuccess }: RegisterOrganizationForm
         autoComplete="new-password"
       />
 
-      <TextField
+      <PasswordField
         fullWidth
         name="confirmPassword"
-        type="password"
         label="Confirm password"
         value={formData.confirmPassword}
         onChange={handleChange}

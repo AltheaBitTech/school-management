@@ -37,4 +37,5 @@ export const TERMINAL_COMPLAINT_STATUSES = [ComplaintStatus.CLOSED] as const;
 export const ASSIGNABLE_COMPLAINT_STATUSES = [
   ComplaintStatus.OPEN,
   ComplaintStatus.ASSIGNED,
+  ComplaintStatus.IN_PROGRESS,
 ] as const;

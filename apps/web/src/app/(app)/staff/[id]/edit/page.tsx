@@ -108,8 +108,8 @@ export default function EditStaffPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setErrorMessage(null);
-    const nextFirstNameError = validateRequiredMaxLength(firstName, 'First name', 100) ?? null;
-    const nextLastNameError = validateRequiredMaxLength(lastName, 'Last name', 100) ?? null;
+    const nextFirstNameError = validateRequiredMaxLength(firstName, 'First name', 80) ?? null;
+    const nextLastNameError = validateRequiredMaxLength(lastName, 'Last name', 80) ?? null;
     const nextEmailError = validateEmail(email) ?? null;
     const nextMobileError = validateOptionalIndianMobile(mobile) ?? null;
     setFirstNameError(nextFirstNameError);

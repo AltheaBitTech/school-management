@@ -10,7 +10,7 @@ import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import { DateField } from '@/components/ui/DateField';
-import { validateOptionalDate } from '@/lib/forms/validators';
+import { validateOptionalDate, validateOptionalMaxLength, validateRequiredMaxLength } from '@/lib/forms/validators';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
@@ -75,8 +75,14 @@ export default function EditEventPage() {
 
   async function handleSubmit(formEvent: FormEvent<HTMLFormElement>): Promise<void> {
     formEvent.preventDefault();
-    const nextTitleError = requiredText(title, 'Title', 3);
+    const nextTitleError =
+      requiredText(title, 'Title', 3) ?? validateRequiredMaxLength(title, 'Title', 200) ?? null;
     setTitleError(nextTitleError);
+    const descriptionProblem = validateOptionalMaxLength(description, 'Description', 4000);
+    if (descriptionProblem) {
+      setErrorMessage(descriptionProblem);
+      return;
+    }
     const dateProblem = validateOptionalDate(startAt) ?? validateOptionalDate(endAt);
     if (dateProblem) {
       setErrorMessage(dateProblem);
@@ -156,7 +162,9 @@ export default function EditEventPage() {
             label="Title"
             value={title}
             onChange={(input) => setTitle(input.target.value)}
-            onBlur={() => setTitleError(requiredText(title, 'Title', 3))}
+            onBlur={() =>
+              setTitleError(requiredText(title, 'Title', 3) ?? validateRequiredMaxLength(title, 'Title', 200) ?? null)
+            }
             error={Boolean(titleError)}
             helperText={titleError ?? 'At least 3 characters'}
             required
@@ -183,6 +191,7 @@ export default function EditEventPage() {
             multiline
             minRows={3}
             fullWidth
+            slotProps={{ htmlInput: { maxLength: 4000 } }}
           />
           <DateField
             label="Starts"

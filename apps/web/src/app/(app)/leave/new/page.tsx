@@ -7,7 +7,7 @@ import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import { DateField } from '@/components/ui/DateField';
-import { validateOptionalDate } from '@/lib/forms/validators';
+import { validateOptionalDate, validateOptionalMaxLength } from '@/lib/forms/validators';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
@@ -73,6 +73,11 @@ export default function NewLeaveRequestPage() {
     event.preventDefault();
     if (!canSubmit) {
       setErrorMessage(dateRangeError);
+      return;
+    }
+    const reasonProblem = validateOptionalMaxLength(reason, 'Reason', 500);
+    if (reasonProblem) {
+      setErrorMessage(reasonProblem);
       return;
     }
     setErrorMessage(null);
@@ -168,7 +173,8 @@ export default function NewLeaveRequestPage() {
           multiline
           minRows={3}
           fullWidth
-          helperText="Optional context for the approver"
+          helperText="Optional context for the approver. 500 characters or fewer."
+          slotProps={{ htmlInput: { maxLength: 500 } }}
         />
       </FormSection>
       </FormPageShell>

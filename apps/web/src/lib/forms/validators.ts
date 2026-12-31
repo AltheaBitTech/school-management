@@ -4,6 +4,17 @@ export function trimToEmpty(value: string): string {
   return value.trim();
 }
 
+export function validateLeaveTypeCode(value: string): string | undefined {
+  const trimmed = trimToEmpty(value).toLowerCase();
+  if (!trimmed) {
+    return 'Code is required';
+  }
+  if (!/^[a-z0-9-]{2,32}$/.test(trimmed)) {
+    return 'Leave type code must be 2-32 lowercase letters, numbers, or hyphens';
+  }
+  return undefined;
+}
+
 export function validateEmployeeCode(value: string): string | undefined {
   const trimmed = trimToEmpty(value).toLowerCase();
   if (!trimmed) {

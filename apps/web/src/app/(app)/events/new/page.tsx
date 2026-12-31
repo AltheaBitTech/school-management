@@ -13,7 +13,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import { DateField } from '@/components/ui/DateField';
-import { validateOptionalDate } from '@/lib/forms/validators';
+import { validateOptionalDate, validateOptionalMaxLength, validateRequiredMaxLength } from '@/lib/forms/validators';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { ForbiddenState } from '@/components/feedback/ForbiddenState';
@@ -68,8 +68,14 @@ export default function NewEventPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    const nextTitleError = requiredText(title, 'Title', 3);
+    const nextTitleError =
+      requiredText(title, 'Title', 3) ?? validateRequiredMaxLength(title, 'Title', 200) ?? null;
     setTitleError(nextTitleError);
+    const descriptionProblem = validateOptionalMaxLength(description, 'Description', 4000);
+    if (descriptionProblem) {
+      setErrorMessage(descriptionProblem);
+      return;
+    }
     const dateProblem = validateOptionalDate(startAt) ?? validateOptionalDate(endAt);
     if (dateProblem) {
       setErrorMessage(dateProblem);
@@ -164,7 +170,7 @@ export default function NewEventPage() {
           <TextField select label="Event type" value={type} onChange={(event) => setType(event.target.value as EventType)} required fullWidth>
             {EVENT_TYPES.map((item) => <MenuItem key={item} value={item}>{formatEventType(item)}</MenuItem>)}
           </TextField>
-          <TextField label="Description" value={description} onChange={(event) => setDescription(event.target.value)} multiline minRows={3} fullWidth />
+          <TextField label="Description" value={description} onChange={(event) => setDescription(event.target.value)} multiline minRows={3} fullWidth slotProps={{ htmlInput: { maxLength: 4000 } }} />
           <DateField label="Starts" type="datetime-local" value={startAt} onChange={(event) => setStartAt(event.target.value)} InputLabelProps={{ shrink: true }} required fullWidth />
           <DateField
             label="Ends"

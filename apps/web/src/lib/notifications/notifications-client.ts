@@ -46,8 +46,12 @@ export async function markNotificationRead(id: string): Promise<Notification> {
   return response.data;
 }
 
-export function formatNotificationCreatedAt(createdAt: string): string {
-  return new Date(createdAt).toLocaleString();
+export function formatNotificationCreatedAt(createdAt: string, timeZone = 'UTC'): string {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone,
+  }).format(new Date(createdAt));
 }
 
 export function countUnreadNotifications(notifications: Notification[]): number {

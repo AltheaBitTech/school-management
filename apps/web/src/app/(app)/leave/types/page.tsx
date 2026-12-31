@@ -20,6 +20,7 @@ import { ListPageShell } from '@/components/ui/ListPageShell';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { ApiError } from '@/lib/api/client';
 import { requiredText } from '@/lib/forms/field-rules';
+import { validateLeaveTypeCode, validateRequiredMaxLength } from '@/lib/forms/validators';
 import { createLeaveType, listLeaveTypes, updateLeaveType, type LeaveType } from '@/lib/leave/leave-client';
 
 export default function LeaveTypesPage() {
@@ -60,8 +61,8 @@ export default function LeaveTypesPage() {
 
   async function handleCreate(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    const nextNameError = requiredText(name, 'Name', 2);
-    const nextCodeError = requiredText(code, 'Code', 2);
+    const nextNameError = validateRequiredMaxLength(name, 'Name', 120) ?? requiredText(name, 'Name', 2);
+    const nextCodeError = validateLeaveTypeCode(code) ?? null;
     setNameError(nextNameError);
     setCodeError(nextCodeError);
     if (nextNameError || nextCodeError) {
@@ -124,7 +125,7 @@ export default function LeaveTypesPage() {
             label="Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            onBlur={() => setNameError(requiredText(name, 'Name', 2))}
+            onBlur={() => setNameError(validateRequiredMaxLength(name, 'Name', 120) ?? requiredText(name, 'Name', 2))}
             error={Boolean(nameError)}
             helperText={nameError ?? 'Shown on leave requests'}
             required
@@ -133,7 +134,7 @@ export default function LeaveTypesPage() {
             label="Code"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            onBlur={() => setCodeError(requiredText(code, 'Code', 2))}
+            onBlur={() => setCodeError(validateLeaveTypeCode(code) ?? null)}
             error={Boolean(codeError)}
             helperText={codeError ?? 'Lowercase letters, numbers, or hyphens'}
             required

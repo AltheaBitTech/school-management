@@ -18,6 +18,7 @@ import { FormActions } from '@/components/forms/FormActions';
 import { FormRequiredLegend } from '@/components/forms/FormRequiredLegend';
 import { FormPageShell } from '@/components/ui/FormPageShell';
 import { FormSection } from '@/components/ui/FormSection';
+import { PasswordField } from '@/components/ui/PasswordField';
 import { ApiError } from '@/lib/api/client';
 import { login } from '@/lib/auth/auth-client';
 import {
@@ -385,9 +386,8 @@ export function CreateSchoolWizard() {
                     />
                   </Grid>
                   <Grid item xs={12}>
-                    <TextField
+                    <PasswordField
                       label="Platform admin password *"
-                      type="password"
                       value={values.platformPassword}
                       onChange={(event) => updateField('platformPassword', event.target.value)}
                       onBlur={() => markTouched('platformPassword')}
@@ -422,9 +422,8 @@ export function CreateSchoolWizard() {
                     />
                   </Grid>
                   <Grid item xs={12}>
-                    <TextField
+                    <PasswordField
                       label="Initial admin password *"
-                      type="password"
                       value={values.adminPassword}
                       onChange={(event) => updateField('adminPassword', event.target.value)}
                       onBlur={() => markTouched('adminPassword')}

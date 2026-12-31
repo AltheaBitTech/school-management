@@ -13,6 +13,11 @@ vi.mock('@/components/providers/AuthSessionProvider', () => ({
   useAuthSession: vi.fn(),
 }));
 
+vi.mock('@/lib/notifications/notifications-client', () => ({
+  listNotifications: vi.fn().mockResolvedValue({ data: [], meta: { page: 1, pageSize: 10, total: 0, totalPages: 0 } }),
+  formatNotificationCreatedAt: (createdAt: string) => createdAt,
+}));
+
 vi.mock('@/lib/dashboard/dashboard-client', () => ({
   getDashboardSummary: vi.fn(),
   getGreetingLabel: (period: string) =>

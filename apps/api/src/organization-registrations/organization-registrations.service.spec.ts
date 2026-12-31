@@ -156,7 +156,7 @@ describe('OrganizationRegistrationsService', () => {
         .mockResolvedValueOnce({ id: 'phone-request-id', status: 'PENDING' } as never);
 
       await expect(service.submitRegistrationRequest(validDto)).rejects.toMatchObject({
-        response: { code: 'REGISTRATION_PHONE_ALREADY_PENDING' },
+        response: { code: 'REGISTRATION_NOT_ACCEPTED' },
       });
     });
 
@@ -325,7 +325,9 @@ describe('OrganizationRegistrationsService', () => {
       expect(prismaService.organizationRegistrationRequest.findMany).toHaveBeenCalledWith({
         where: { status: 'PENDING' },
         orderBy: { createdAt: 'desc' },
+        select: expect.not.objectContaining({ adminPasswordHash: true }),
       });
+      expect(JSON.stringify(result)).not.toContain('adminPasswordHash');
     });
   });
 

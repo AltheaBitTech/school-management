@@ -76,8 +76,8 @@ export class OrganizationRegistrationsService {
 
     if (existingUser) {
       throw new ConflictException({
-        code: 'EMAIL_ALREADY_REGISTERED',
-        message: 'This email is already registered in an organization',
+        code: 'REGISTRATION_NOT_ACCEPTED',
+        message: 'This registration could not be submitted. Check the details or contact support.',
       });
     }
 
@@ -87,8 +87,8 @@ export class OrganizationRegistrationsService {
 
     if (existingRequest && existingRequest.status === 'PENDING') {
       throw new ConflictException({
-        code: 'REGISTRATION_ALREADY_PENDING',
-        message: 'A registration request already exists for this email. Check your email for updates.',
+        code: 'REGISTRATION_NOT_ACCEPTED',
+        message: 'This registration could not be submitted. Check the details or contact support.',
       });
     }
 
@@ -107,9 +107,8 @@ export class OrganizationRegistrationsService {
     if (existingByPhone && existingByPhone.id !== existingRequest?.id) {
       if (existingByPhone.status === 'PENDING') {
         throw new ConflictException({
-          code: 'REGISTRATION_PHONE_ALREADY_PENDING',
-          message:
-            'A registration request already exists for this phone number. Check your email for updates or use a different number.',
+          code: 'REGISTRATION_NOT_ACCEPTED',
+          message: 'This registration could not be submitted. Check the details or contact support.',
         });
       }
 
@@ -190,14 +189,14 @@ export class OrganizationRegistrationsService {
             : [];
         if (fields.some((field) => field === 'contactEmail' || field.includes('contactEmail'))) {
           throw new ConflictException({
-            code: 'EMAIL_ALREADY_REGISTERED',
-            message: 'A registration request with this email already exists.',
+            code: 'REGISTRATION_NOT_ACCEPTED',
+            message: 'This registration could not be submitted. Check the details or contact support.',
           });
         }
         if (fields.some((field) => field === 'contactPhone' || field.includes('contactPhone'))) {
           throw new ConflictException({
-            code: 'REGISTRATION_PHONE_ALREADY_PENDING',
-            message: 'A registration request with this phone number already exists.',
+            code: 'REGISTRATION_NOT_ACCEPTED',
+            message: 'This registration could not be submitted. Check the details or contact support.',
           });
         }
       }
@@ -226,6 +225,22 @@ export class OrganizationRegistrationsService {
     return this.prisma.organizationRegistrationRequest.findMany({
       where: { status: 'PENDING' },
       orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        organizationName: true,
+        preferredOrganizationCode: true,
+        institutionType: true,
+        contactFirstName: true,
+        contactLastName: true,
+        contactEmail: true,
+        contactPhone: true,
+        address: true,
+        city: true,
+        state: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
   }
 

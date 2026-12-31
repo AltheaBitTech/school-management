@@ -113,8 +113,8 @@ export default function OnboardingPage() {
     event.preventDefault();
     setErrorMessage(null);
     const codeProblem = validateEmployeeCode(employeeCode);
-    const firstProblem = validateRequiredMaxLength(firstName, 'First name', 100);
-    const lastProblem = validateRequiredMaxLength(lastName, 'Last name', 100);
+    const firstProblem = validateRequiredMaxLength(firstName, 'First name', 80);
+    const lastProblem = validateRequiredMaxLength(lastName, 'Last name', 80);
     const emailProblem = validateEmail(staffEmail);
     if (codeProblem || firstProblem || lastProblem || emailProblem) {
       setErrorMessage(
