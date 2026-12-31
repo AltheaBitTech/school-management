@@ -117,6 +117,19 @@ describe('NotificationMenu', () => {
     });
   });
 
+  it('uses the server unread count even when the first page is already read', async () => {
+    vi.mocked(listNotifications).mockResolvedValue({
+      data: [readNotification],
+      meta: { page: 1, pageSize: 10, total: 4, totalPages: 1, unreadCount: 3 },
+    });
+
+    render(<NotificationMenu />);
+
+    await waitFor(() => {
+      expect(screen.getByText('3')).toBeInTheDocument();
+    });
+  });
+
   it('does not count read notifications in the unread badge', async () => {
     vi.mocked(listNotifications).mockResolvedValue({
       data: [readNotification],

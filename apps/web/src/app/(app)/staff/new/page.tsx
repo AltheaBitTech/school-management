@@ -23,6 +23,7 @@ import { listDepartments, type Department } from '@/lib/departments/departments-
 import { listOrganizationRoles, type OrganizationRole } from '@/lib/rbac/roles-client';
 import { filterStaffAssignableRoles } from '@/lib/rbac/staff-assignable-roles';
 import { createStaff, suggestNextEmployeeCode } from '@/lib/staff/staff-client';
+import { INDIA_MOBILE_MAX_LENGTH } from '@/lib/validation/india-mobile';
 
 export default function CreateStaffPage() {
   const router = useRouter();
@@ -182,14 +183,14 @@ export default function CreateStaffPage() {
             label="Mobile"
             value={mobile}
             onChange={(event) => {
-              setMobile(event.target.value);
-              if (mobileError) {
-                setMobileError(validateOptionalIndianMobile(event.target.value) ?? null);
-              }
+              const next = event.target.value.slice(0, INDIA_MOBILE_MAX_LENGTH);
+              setMobile(next);
+              setMobileError(validateOptionalIndianMobile(next) ?? null);
             }}
             onBlur={() => setMobileError(validateOptionalIndianMobile(mobile) ?? null)}
             error={Boolean(mobileError)}
             helperText={mobileError ?? 'Optional. 10-digit Indian mobile, with or without +91.'}
+            slotProps={{ htmlInput: { maxLength: INDIA_MOBILE_MAX_LENGTH, inputMode: 'tel' } }}
             fullWidth
           />
         </FormSection>

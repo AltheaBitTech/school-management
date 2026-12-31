@@ -109,19 +109,24 @@ export class NotificationsService {
       recipientUserId,
     };
 
-    const [notifications, total] = await Promise.all([
+    const [notifications, total, unreadCount] = await Promise.all([
       this.prisma.notification.findMany({
         where,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        orderBy: [
+          { readAt: { sort: 'asc', nulls: 'first' } },
+          { createdAt: 'desc' },
+          { id: 'desc' },
+        ],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
       }),
       this.prisma.notification.count({ where }),
+      this.prisma.notification.count({ where: { ...where, readAt: null } }),
     ]);
 
     return {
       data: notifications.map((notification) => this.toDto(notification)),
-      meta: buildPaginationMeta(query.page, query.pageSize, total),
+      meta: { ...buildPaginationMeta(query.page, query.pageSize, total), unreadCount },
     };
   }
 

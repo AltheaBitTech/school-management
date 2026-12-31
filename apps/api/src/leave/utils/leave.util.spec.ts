@@ -2,6 +2,7 @@ import {
   calculateAvailableBalance,
   calculateLeaveDuration,
   datesOverlap,
+  isHalfDayIncrement,
   parseLeaveDate,
 } from './leave.util';
 
@@ -47,5 +48,11 @@ describe('leave.util', () => {
     } as never);
 
     expect(available).toBe(8);
+  });
+
+  it('accepts whole and half-day balance amounts only', () => {
+    expect(isHalfDayIncrement(12)).toBe(true);
+    expect(isHalfDayIncrement(11.5)).toBe(true);
+    expect(isHalfDayIncrement(11.25)).toBe(false);
   });
 });

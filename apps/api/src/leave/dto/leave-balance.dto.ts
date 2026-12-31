@@ -1,4 +1,5 @@
 import { IsSupportedDate } from '../../common/decorators/is-supported-date.decorator';
+import { IsHalfDayAmount } from '../decorators/is-half-day-amount.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -35,12 +36,14 @@ export class CreateLeaveBalanceDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
+  @IsHalfDayAmount()
   @Min(0)
   openingBalance?: number;
 
   @ApiProperty({ example: 12 })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
+  @IsHalfDayAmount()
   @Min(0)
   allocatedAmount!: number;
 
@@ -48,6 +51,7 @@ export class CreateLeaveBalanceDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
+  @IsHalfDayAmount()
   @Min(0)
   adjustmentAmount?: number;
 }
@@ -77,12 +81,14 @@ export class BulkCreateLeaveBalancesDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
+  @IsHalfDayAmount()
   @Min(0)
   openingBalance?: number;
 
   @ApiProperty({ example: 12 })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
+  @IsHalfDayAmount()
   @Min(0)
   allocatedAmount!: number;
 }

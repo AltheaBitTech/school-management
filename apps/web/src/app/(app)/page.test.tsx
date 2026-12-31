@@ -123,7 +123,7 @@ describe('HomePage', () => {
       expect(
         screen
           .getAllByRole('link', { name: 'Review' })
-          .some((link) => link.getAttribute('href') === '/reports/leave?status=PENDING_APPROVAL'),
+          .some((link) => link.getAttribute('href') === '/leave'),
       ).toBe(true);
     });
   });

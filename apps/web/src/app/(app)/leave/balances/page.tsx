@@ -97,8 +97,8 @@ function validateAmount(value: string, label: string, required: boolean): string
   if (!Number.isFinite(amount) || amount < 0) {
     return `${label} must be zero or greater`;
   }
-  if (Math.round(amount * 100) !== amount * 100) {
-    return `${label} can have at most 2 decimal places`;
+  if (Math.round(amount * 2) !== amount * 2) {
+    return `${label} must be a whole or half day, for example 12 or 12.5`;
   }
   return undefined;
 }
@@ -407,7 +407,7 @@ export default function LeaveBalancesPage() {
                 onChange={(event) => setAllocatedAmount(event.target.value)}
                 onBlur={() => validateField('allocatedAmount')}
                 error={Boolean(formErrors.allocatedAmount)}
-                helperText={formErrors.allocatedAmount ?? 'Days granted for this period'}
+                helperText={formErrors.allocatedAmount ?? 'Whole or half days, for example 12 or 12.5'}
                 slotProps={{ htmlInput: { min: 0, step: 0.5 } }}
                 fullWidth
               />

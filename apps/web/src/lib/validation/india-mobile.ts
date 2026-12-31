@@ -8,3 +8,6 @@ export function isValidIndiaMobile(value: string): boolean {
 
 export const INDIA_MOBILE_HELPER_TEXT =
   'Enter a 10-digit mobile number (optional +91 prefix).';
+
+/** Longest accepted form: "+91-" plus 10 digits. */
+export const INDIA_MOBILE_MAX_LENGTH = 14;

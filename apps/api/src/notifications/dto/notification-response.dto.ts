@@ -44,6 +44,7 @@ export class NotificationListResponseDto {
     pageSize: number;
     total: number;
     totalPages: number;
+    unreadCount: number;
   };
 }
 

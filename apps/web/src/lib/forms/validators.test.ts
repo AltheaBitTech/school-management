@@ -37,6 +37,7 @@ describe('form validators', () => {
     expect(validateOptionalIndianMobile('')).toBeUndefined();
     expect(validateOptionalIndianMobile('9876543210')).toBeUndefined();
     expect(validateOptionalIndianMobile('123')).toMatch(/10-digit/);
+    expect(validateOptionalIndianMobile('9000589976548947516')).toMatch(/10-digit/);
   });
 
   it('maps API messages that start with a field name', () => {

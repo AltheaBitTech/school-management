@@ -530,7 +530,7 @@ export default function HomePage() {
     priorityMetrics.push({
       label: 'Open complaints',
       value: String(metrics.openComplaints),
-      href: '/reports/complaints?openOnly=true',
+      href: '/complaints',
       icon: BuildOutlined,
       detail: 'Facilities and maintenance',
     });
@@ -548,7 +548,7 @@ export default function HomePage() {
     priorityMetrics.push({
       label: 'Visitors today',
       value: String(metrics.visitorsToday.checkedInToday),
-      href: `/reports/visitors?date=${summary.localDate}`,
+      href: '/visitors',
       icon: BadgeOutlined,
       detail: `${metrics.visitorsToday.activeOnCampus} currently on campus`,
     });
@@ -568,7 +568,7 @@ export default function HomePage() {
       ? {
           label: 'Pending leave',
           value: metrics.pendingLeave,
-          href: '/reports/leave?status=PENDING_APPROVAL',
+          href: '/leave',
         }
       : null,
     metrics.pendingApprovals !== null
@@ -578,14 +578,14 @@ export default function HomePage() {
       ? {
           label: 'Open complaints',
           value: metrics.openComplaints,
-          href: '/reports/complaints?openOnly=true',
+          href: '/complaints',
         }
       : null,
     metrics.visitorsToday !== null
       ? {
           label: 'Visitors today',
           value: metrics.visitorsToday.checkedInToday,
-          href: `/reports/visitors?date=${summary.localDate}`,
+          href: '/visitors',
           detail: `${metrics.visitorsToday.activeOnCampus} currently on campus`,
         }
       : null,

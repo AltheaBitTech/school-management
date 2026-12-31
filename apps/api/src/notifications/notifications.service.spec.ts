@@ -154,6 +154,26 @@ describe('NotificationsService', () => {
     expect(JSON.stringify(warnSpy.mock.calls[0])).not.toContain('staff@example.com');
   });
 
+  it('returns unread count and lists unread notifications first', async () => {
+    prisma.notification.findMany.mockResolvedValue([]);
+    prisma.notification.count.mockResolvedValueOnce(4).mockResolvedValueOnce(3);
+
+    const result = await notificationsService.list('org-a', 'user-a', { page: 1, pageSize: 10 });
+
+    expect(prisma.notification.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: 'org-a', recipientUserId: 'user-a' },
+        orderBy: [
+          { readAt: { sort: 'asc', nulls: 'first' } },
+          { createdAt: 'desc' },
+          { id: 'desc' },
+        ],
+      }),
+    );
+    expect(result.meta.unreadCount).toBe(3);
+    expect(result.meta.total).toBe(4);
+  });
+
   it('rejects IDOR when marking another user notification read', async () => {
     prisma.notification.findFirst.mockResolvedValue(null);
 

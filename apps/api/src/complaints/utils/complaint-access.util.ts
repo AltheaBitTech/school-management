@@ -21,20 +21,21 @@ export function complaintHandlerUserWhere(organizationId: string): Prisma.UserWh
 
 export type ComplaintReadScope =
   | { mode: 'organization' }
-  | { mode: 'creator'; userId: string }
+  | { mode: 'creator'; userId: string; staffId?: string | null }
   | { mode: 'assignee'; staffId: string | null };
 
-export function complaintScopeWhere(scope?: ComplaintReadScope): {
-  createdByUserId?: string;
-  assignedToStaffId?: string;
-  id?: { in: string[] };
-} {
+export function complaintScopeWhere(scope?: ComplaintReadScope): Prisma.ComplaintWhereInput {
   if (!scope || scope.mode === 'organization') {
     return {};
   }
 
   if (scope.mode === 'creator') {
-    return { createdByUserId: scope.userId };
+    if (!scope.staffId) {
+      return { createdByUserId: scope.userId };
+    }
+    return {
+      OR: [{ createdByUserId: scope.userId }, { assignedToStaffId: scope.staffId }],
+    };
   }
 
   if (!scope.staffId) {
@@ -53,7 +54,10 @@ export function complaintMatchesScope(
   }
 
   if (scope.mode === 'creator') {
-    return complaint.createdByUserId === scope.userId;
+    return (
+      complaint.createdByUserId === scope.userId ||
+      (Boolean(scope.staffId) && complaint.assignedToStaffId === scope.staffId)
+    );
   }
 
   return Boolean(scope.staffId) && complaint.assignedToStaffId === scope.staffId;

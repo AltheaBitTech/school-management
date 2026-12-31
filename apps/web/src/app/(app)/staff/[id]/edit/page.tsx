@@ -26,7 +26,7 @@ import {
   validateOptionalIndianMobile,
   validateRequiredMaxLength,
 } from '@/lib/forms/validators';
-import { INDIA_MOBILE_HELPER_TEXT } from '@/lib/validation/india-mobile';
+import { INDIA_MOBILE_HELPER_TEXT, INDIA_MOBILE_MAX_LENGTH } from '@/lib/validation/india-mobile';
 
 export default function EditStaffPage() {
   const params = useParams<{ id: string }>();
@@ -215,10 +215,15 @@ export default function EditStaffPage() {
           <TextField
             label="Mobile"
             value={mobile}
-            onChange={(event) => setMobile(event.target.value)}
+            onChange={(event) => {
+              const next = event.target.value.slice(0, INDIA_MOBILE_MAX_LENGTH);
+              setMobile(next);
+              setMobileError(validateOptionalIndianMobile(next) ?? null);
+            }}
             onBlur={() => setMobileError(validateOptionalIndianMobile(mobile) ?? null)}
             error={Boolean(mobileError)}
             helperText={mobileError ?? INDIA_MOBILE_HELPER_TEXT}
+            slotProps={{ htmlInput: { maxLength: INDIA_MOBILE_MAX_LENGTH, inputMode: 'tel' } }}
             fullWidth
           />
         </FormSection>

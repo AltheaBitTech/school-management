@@ -22,6 +22,7 @@ import {
 } from '@/lib/auth/auth-client';
 import { isOperationalDashboardUser, resolveHomePath } from '@/lib/auth/routing';
 import { getOnboardingState, shouldRedirectToOnboarding } from '@/lib/onboarding/onboarding-client';
+import { PasswordField } from '@/components/ui/PasswordField';
 import { validateEmail, validatePassword } from '@/lib/forms/validators';
 
 function LoginForm() {
@@ -195,10 +196,9 @@ function LoginForm() {
             required
             fullWidth
           />
-          <TextField
+          <PasswordField
             label="Password"
             name="password"
-            type="password"
             value={password}
             onChange={(event) => {
               setPassword(event.target.value);

@@ -20,7 +20,7 @@ export interface Notification {
 
 export interface NotificationListResponse {
   data: Notification[];
-  meta: PaginationMeta;
+  meta: PaginationMeta & { unreadCount?: number };
 }
 
 interface NotificationResponse {

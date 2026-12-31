@@ -183,19 +183,20 @@ export class ComplaintsService {
       return { mode: 'organization' };
     }
 
+    const staff = await this.prisma.staff.findFirst({
+      where: {
+        organizationId: actor.organizationId,
+        userId: actor.userId,
+        employmentStatus: EmploymentStatus.ACTIVE,
+      },
+      select: { id: true },
+    });
+
     if (permissions.includes('complaint.update')) {
-      const staff = await this.prisma.staff.findFirst({
-        where: {
-          organizationId: actor.organizationId,
-          userId: actor.userId,
-          employmentStatus: EmploymentStatus.ACTIVE,
-        },
-        select: { id: true },
-      });
       return { mode: 'assignee', staffId: staff?.id ?? null };
     }
 
-    return { mode: 'creator', userId: actor.userId };
+    return { mode: 'creator', userId: actor.userId, staffId: staff?.id ?? null };
   }
 
   async list(
@@ -203,22 +204,23 @@ export class ComplaintsService {
     query: ListComplaintsQueryDto,
     scope?: ComplaintReadScope,
   ) {
+    const scopeWhere = complaintScopeWhere(scope);
+    const searchWhere: Prisma.ComplaintWhereInput | undefined = query.search
+      ? {
+          OR: [
+            { title: { contains: query.search, mode: 'insensitive' } },
+            { description: { contains: query.search, mode: 'insensitive' } },
+            { complaintCode: { contains: query.search, mode: 'insensitive' } },
+          ],
+        }
+      : undefined;
     const where: Prisma.ComplaintWhereInput = {
       organizationId,
       ...(query.status ? { status: query.status } : {}),
       ...(query.priority ? { priority: query.priority } : {}),
       ...(query.category ? { category: query.category } : {}),
       ...(query.assignedToStaffId ? { assignedToStaffId: query.assignedToStaffId } : {}),
-      ...complaintScopeWhere(scope),
-      ...(query.search
-        ? {
-            OR: [
-              { title: { contains: query.search, mode: 'insensitive' } },
-              { description: { contains: query.search, mode: 'insensitive' } },
-              { complaintCode: { contains: query.search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
+      AND: [scopeWhere, ...(searchWhere ? [searchWhere] : [])],
     };
 
     const [items, total] = await Promise.all([

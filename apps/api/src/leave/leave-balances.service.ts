@@ -18,6 +18,7 @@ import {
   calculateAvailableBalance,
   decimalToNumber,
   formatLeaveDate,
+  isHalfDayIncrement,
   parseLeaveDate,
 } from './utils/leave.util';
 
@@ -64,6 +65,17 @@ export class LeaveBalancesService {
       throw new BadRequestException({
         code: LEAVE_ERROR_CODES.INVALID_BALANCE_AMOUNT,
         message: 'Balance amounts cannot be negative',
+      });
+    }
+
+    if (
+      !isHalfDayIncrement(openingBalance) ||
+      !isHalfDayIncrement(dto.allocatedAmount) ||
+      !isHalfDayIncrement(adjustmentAmount)
+    ) {
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.INVALID_BALANCE_AMOUNT,
+        message: 'Balance amounts must be whole or half days',
       });
     }
 
@@ -129,6 +141,13 @@ export class LeaveBalancesService {
     }
 
     const openingBalance = dto.openingBalance ?? 0;
+
+    if (!isHalfDayIncrement(openingBalance) || !isHalfDayIncrement(dto.allocatedAmount)) {
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.INVALID_BALANCE_AMOUNT,
+        message: 'Balance amounts must be whole or half days',
+      });
+    }
 
     const result = await this.prisma.leaveBalance.createMany({
       data: staffIds.map((staffId) => ({

@@ -30,6 +30,11 @@ export function decimalToNumber(value: Decimal | number): number {
   return typeof value === 'number' ? value : value.toNumber();
 }
 
+/** Leave balances move in half-day steps because requests can consume 0.5 day. */
+export function isHalfDayIncrement(value: number): boolean {
+  return Number.isFinite(value) && Math.abs(value * 2 - Math.round(value * 2)) < 1e-9;
+}
+
 export function calculateAvailableBalance(balance: LeaveBalance): number {
   return (
     decimalToNumber(balance.openingBalance) +

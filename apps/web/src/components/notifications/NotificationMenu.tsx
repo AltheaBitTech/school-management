@@ -40,6 +40,7 @@ export function NotificationMenu(): React.ReactElement | null {
   const isAuthenticated = session ? session.isAuthenticated : Boolean(getAccessToken());
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [markReadError, setMarkReadError] = useState<string | null>(null);
@@ -47,7 +48,6 @@ export function NotificationMenu(): React.ReactElement | null {
   const loadRequestIdRef = useRef(0);
 
   const isOpen = Boolean(anchorEl);
-  const unreadCount = countUnreadNotifications(notifications);
 
   const loadNotifications = useCallback(async (): Promise<void> => {
     if (!getAccessToken()) {
@@ -65,6 +65,7 @@ export function NotificationMenu(): React.ReactElement | null {
         return;
       }
       setNotifications(response.data);
+      setUnreadCount(response.meta.unreadCount ?? countUnreadNotifications(response.data));
     } catch (error) {
       if (requestId !== loadRequestIdRef.current) {
         return;
@@ -112,6 +113,7 @@ export function NotificationMenu(): React.ReactElement | null {
       setNotifications((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
+      setUnreadCount((current) => Math.max(0, current - 1));
     } catch (error) {
       setMarkReadError(
         error instanceof Error ? error.message : 'Failed to mark notification as read',

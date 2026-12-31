@@ -470,7 +470,7 @@ POST /complaints/:id/status
 POST /complaints/:id/comments
 ```
 
-Only active staff with an active login and one role granting both `complaint.view` and `complaint.update` can be assigned. `GET /complaints/assignees` lists them and `POST /complaints/:id/assign` enforces the same rule.
+Only active staff with an active login and one role granting both `complaint.view` and `complaint.update` can be assigned. `GET /complaints/assignees` lists them and `POST /complaints/:id/assign` enforces the same rule. Staff who can create complaints see the complaints they raised and any complaint assigned to their staff profile.
 
 Valid status transitions should be enforced server-side.
 
@@ -636,8 +636,9 @@ page=1
 pageSize=25
 ```
 
-List responses are paginated, ordered newest first with deterministic tie-breaking
-by notification ID.
+List responses are paginated. Unread notifications are listed first, then newest
+first, with deterministic tie-breaking by notification ID. `meta.unreadCount` is
+the recipient's total unread count, including unread items outside the current page.
 
 Mark-read lookups must match:
 

@@ -23,6 +23,24 @@ describe('complaint access scope', () => {
     ).toBe(false);
   });
 
+  it('also shows a teacher complaints assigned to their staff profile', () => {
+    expect(complaintScopeWhere({ mode: 'creator', userId: 'user-1', staffId: 'staff-1' })).toEqual({
+      OR: [{ createdByUserId: 'user-1' }, { assignedToStaffId: 'staff-1' }],
+    });
+    expect(
+      complaintMatchesScope(
+        { createdByUserId: 'user-2', assignedToStaffId: 'staff-1' },
+        { mode: 'creator', userId: 'user-1', staffId: 'staff-1' },
+      ),
+    ).toBe(true);
+    expect(
+      complaintMatchesScope(
+        { createdByUserId: 'user-2', assignedToStaffId: 'staff-2' },
+        { mode: 'creator', userId: 'user-1', staffId: 'staff-1' },
+      ),
+    ).toBe(false);
+  });
+
   it('limits maintenance to the assigned staff profile', () => {
     expect(complaintScopeWhere({ mode: 'assignee', staffId: 'staff-1' })).toEqual({
       assignedToStaffId: 'staff-1',
